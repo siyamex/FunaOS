@@ -1,0 +1,20 @@
+<?php
+
+namespace App\Modules\Marketing\Models;
+
+use App\Core\Tenancy\Traits\BelongsToCompany;
+use App\Core\Tenancy\Traits\BelongsToTenant;
+use Illuminate\Database\Eloquent\Concerns\HasUuids;
+use Illuminate\Database\Eloquent\Model;
+
+class MarketingSubscriber extends Model
+{
+    use BelongsToCompany, BelongsToTenant, HasUuids;
+
+    protected $fillable = ['tenant_id', 'company_id', 'list_id', 'email', 'full_name', 'consented', 'unsubscribed_at'];
+
+    protected function casts(): array
+    {
+        return ['consented' => 'boolean', 'unsubscribed_at' => 'datetime'];
+    }
+}

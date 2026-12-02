@@ -1,0 +1,119 @@
+import { useState } from 'react';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { CheckCircle2, Send, Sparkles, X } from 'lucide-react';
+import { Badge } from '@/components/ui/Badge';
+import { Button } from '@/components/ui/Button';
+import { Input } from '@/components/ui/Input';
+import { apiRequest } from '@/lib/api';
+import { useAppStore } from '@/store/useAppStore';
+
+interface AiLog {
+  id: string;
+  prompt: string;
+  tool_name: string;
+  risk_tier: string;
+  status: string;
+  result_payload: Record<string, unknown> | null;
+}
+
+export function AiAssistantDrawer({ open, onClose }: { open: boolean; onClose: () => void }) {
+  const queryClient = useQueryClient();
+  const { addToast } = useAppStore();
+  const [prompt, setPrompt] = useState('');
+  const [history, setHistory] = useState<AiLog[]>([]);
+
+  const askMutation = useMutation({
+    mutationFn: (text: string) =>
+      apiRequest<AiLog>('/ai/prompt', { method: 'POST', body: JSON.stringify({ prompt: text }) }),
+    onSuccess: (res) => {
+      setHistory((prev) => [res.data, ...prev]);
+      setPrompt('');
+    },
+    onError: (e: Error) => addToast({ title: 'AI Blocked', description: e.message, variant: 'error' }),
+  });
+
+  const approveMutation = useMutation({
+    mutationFn: (id: string) => apiRequest<AiLog>(`/ai/actions/${id}/approve`, { method: 'POST' }),
+    onSuccess: async (res) => {
+      setHistory((prev) => prev.map((h) => (h.id === res.data.id ? res.data : h)));
+      await queryClient.invalidateQueries();
+      addToast({ title: 'AI action approved & executed', variant: 'success' });
+    },
+    onError: (e: Error) => addToast({ title: 'Approval failed', description: e.message, variant: 'error' }),
+  });
+
+  if (!open) return null;
+
+  return (
+    <div className="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col border-l border-slate-200 bg-white shadow-2xl">
+      <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
+        <div className="flex items-center gap-2">
+          <Sparkles className="h-4 w-4 text-indigo-600" />
+          <h2 className="text-sm font-semibold text-slate-900">FunaOS AI Assistant</h2>
+        </div>
+        <button type="button" onClick={onClose} className="rounded p-1 text-slate-400 hover:bg-slate-100">
+          <X className="h-4 w-4" />
+        </button>
+      </div>
+
+      <div className="flex-1 space-y-3 overflow-y-auto p-4 text-xs">
+        <div className="flex flex-wrap gap-1.5">
+          {[
+            'Show low stock items',
+            'Summarize financial statements',
+            'Show overdue invoices',
+            'Create task Review Q4 Audit',
+          ].map((preset) => (
+            <button
+              key={preset}
+              type="button"
+              onClick={() => askMutation.mutate(preset)}
+              className="rounded-full border border-indigo-200 bg-indigo-50/50 px-2.5 py-1 text-[11px] font-medium text-indigo-700 hover:bg-indigo-100"
+            >
+              {preset}
+            </button>
+          ))}
+        </div>
+
+        {history.map((item) => (
+          <div key={item.id} className="rounded-xl border border-slate-200 bg-slate-50/60 p-3 space-y-2">
+            <p className="font-semibold text-slate-900">&ldquo;{item.prompt}&rdquo;</p>
+            <div className="flex flex-wrap gap-1.5">
+              <Badge variant="info">{item.tool_name}</Badge>
+              <Badge variant={item.status === 'executed' ? 'success' : item.status === 'preview_pending_approval' ? 'warning' : 'danger'}>
+                {item.status.replaceAll('_', ' ')}
+              </Badge>
+            </div>
+            {item.result_payload && (
+              <pre className="max-h-40 overflow-auto rounded-lg bg-white p-2 text-[11px] border border-slate-200">
+                {JSON.stringify(item.result_payload, null, 2)}
+              </pre>
+            )}
+            {item.status === 'preview_pending_approval' && (
+              <Button size="sm" onClick={() => approveMutation.mutate(item.id)}>
+                <CheckCircle2 className="h-3.5 w-3.5" /> Confirm & Execute Action
+              </Button>
+            )}
+          </div>
+        ))}
+      </div>
+
+      <form
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (prompt.trim()) askMutation.mutate(prompt.trim());
+        }}
+        className="flex gap-2 border-t border-slate-200 p-3"
+      >
+        <Input
+          value={prompt}
+          onChange={(e) => setPrompt(e.target.value)}
+          placeholder="Ask about invoices, stock, financials, or create tasks..."
+        />
+        <Button type="submit" loading={askMutation.isPending}>
+          <Send className="h-3.5 w-3.5" />
+        </Button>
+      </form>
+    </div>
+  );
+}

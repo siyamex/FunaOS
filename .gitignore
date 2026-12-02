@@ -1,0 +1,57 @@
+# Environments & secrets
+.env
+.env.*
+!.env.example
+backend/.env
+backend/.env.*
+!backend/.env.example
+backend/auth.json
+
+# Dependencies
+vendor/
+backend/vendor/
+node_modules/
+apps/frontend/node_modules/
+packages/*/node_modules/
+
+# Build outputs & caches
+apps/frontend/dist/
+backend/public/build/
+backend/public/hot
+backend/public/storage
+backend/bootstrap/cache/*.php
+!backend/bootstrap/cache/.gitignore
+
+# Local databases & runtime storage
+*.sqlite
+*.sqlite3
+*.sqlite-journal
+backend/database/*.sqlite
+backend/database/*.sqlite-*
+backend/storage/*.key
+backend/storage/logs/*.log
+!backend/storage/logs/.gitignore
+backend/storage/framework/cache/data/*
+!backend/storage/framework/cache/data/.gitignore
+backend/storage/framework/sessions/*
+!backend/storage/framework/sessions/.gitignore
+backend/storage/framework/views/*
+!backend/storage/framework/views/.gitignore
+backend/storage/app/private/*
+!backend/storage/app/private/.gitignore
+
+# Test artifacts
+.phpunit.result.cache
+backend/.phpunit.result.cache
+backend/.phpunit.cache/
+apps/frontend/playwright-report/
+apps/frontend/test-results/
+coverage/
+
+# IDE & OS
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+.fleet/
+*.log

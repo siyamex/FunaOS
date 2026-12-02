@@ -1,0 +1,8 @@
+{
+  "name": "@funaos/sdk",
+  "version": "1.0.0",
+  "description": "Official FunaOS TypeScript Developer SDK & REST Client",
+  "type": "module",
+  "main": "src/index.ts",
+  "types": "src/index.ts"
+}

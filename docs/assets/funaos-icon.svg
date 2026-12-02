@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128" role="img" aria-label="FunaOS Emblem">
+  <defs>
+    <linearGradient id="funa-bg" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#312E81" />
+      <stop offset="55%" stop-color="#4F46E5" />
+      <stop offset="100%" stop-color="#06B6D4" />
+    </linearGradient>
+    <linearGradient id="funa-facet" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.98" />
+      <stop offset="100%" stop-color="#E0E7FF" stop-opacity="0.9" />
+    </linearGradient>
+  </defs>
+  <rect x="8" y="8" width="112" height="112" rx="28" fill="url(#funa-bg)" />
+  <rect x="8" y="8" width="112" height="112" rx="28" fill="none" stroke="#FFFFFF" stroke-opacity="0.18" stroke-width="2" />
+  <!-- Modular hexagonal core representing connected ERP blocks -->
+  <polygon points="64,24 98,43 98,85 64,104 30,85 30,43" fill="none" stroke="#A5F3FC" stroke-opacity="0.35" stroke-width="2.5" />
+  <!-- Stylized geometric F + Ledger Bars -->
+  <path d="M44 38 H86 L80 51 H58 V60 H77 L72 72 H58 V92 H44 Z" fill="url(#funa-facet)" />
+  <!-- AI Spark / Node Accent -->
+  <circle cx="84" cy="81" r="9" fill="#22D3EE" />
+  <path d="M84 74 L86 79 L91 81 L86 83 L84 88 L82 83 L77 81 L82 79 Z" fill="#0F172A" />
+</svg>
