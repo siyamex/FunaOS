@@ -304,7 +304,12 @@ export function SalesPage() {
                 <Input id="sub-amt" type="number" value={subAmount} onChange={(e) => setSubAmount(e.target.value)} />
               </div>
             </div>
-            <Button className="w-full" loading={createSubMutation.isPending} disabled={!subPlan.trim()} onClick={() => createSubMutation.mutate()}>
+            <Button
+              className="w-full"
+              loading={createSubMutation.isPending}
+              disabled={!subPlan.trim() || !(contactId || contactsRes?.data[0]?.id)}
+              onClick={() => createSubMutation.mutate()}
+            >
               Activate Subscription
             </Button>
           </Card>
@@ -381,7 +386,13 @@ export function SalesPage() {
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
-              <Button loading={createMutation.isPending} onClick={() => createMutation.mutate()}>Create Quotation</Button>
+              <Button
+                loading={createMutation.isPending}
+                disabled={!(contactId || contactsRes?.data[0]?.id) || !(productId || productsRes?.data[0]?.id) || Number(quantity) < 1}
+                onClick={() => createMutation.mutate()}
+              >
+                Create Quotation
+              </Button>
             </div>
           </div>
         </DialogContent>

@@ -209,7 +209,13 @@ export function PurchasePage() {
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
-              <Button loading={createMutation.isPending} onClick={() => createMutation.mutate()}>Create Request</Button>
+              <Button
+                loading={createMutation.isPending}
+                disabled={!(supplierId || suppliersRes?.data[0]?.id) || !(productId || productsRes?.data[0]?.id) || Number(quantity) < 1}
+                onClick={() => createMutation.mutate()}
+              >
+                Create Request
+              </Button>
             </div>
           </div>
         </DialogContent>

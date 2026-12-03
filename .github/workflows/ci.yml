@@ -44,6 +44,7 @@ jobs:
         run: |
           cp .env.example .env
           php artisan key:generate
+          ./vendor/bin/pint --test
           php artisan migrate --force
           php artisan test
 
@@ -56,6 +57,9 @@ jobs:
           node-version: '22'
           cache: 'npm'
           cache-dependency-path: apps/frontend/package-lock.json
+      - name: Typecheck TypeScript SDK
+        working-directory: packages/sdk
+        run: npx --yes -p typescript tsc --noEmit
       - name: Install, Test, and Build Frontend
         working-directory: apps/frontend
         run: |

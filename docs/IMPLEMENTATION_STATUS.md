@@ -62,13 +62,14 @@
 | **Notifications Export, E2E Expansion & Backend Pint Compliance** | Formula-sanitized user Notifications CSV export & audit log (`NotificationController::exportCsv` + `AppShell`), expanded Playwright E2E workflows (`erp-flows.spec.ts`), and 100% Laravel Pint PSR-12 formatting compliance across the entire backend | Complete | Phase50NotificationsAndFinalPolishTest + Laravel Pint + Vitest + Vite build |
 | **Liquid Glass Form Controls, SDK Unit Suite & Live E2E Pass** | Frosted Liquid Glass styling for native `<select>`/`<textarea>` controls across modules (`index.css`), runtime `@funaos/sdk` unit suite (`SdkClient.test.ts`), and live Playwright E2E verification (`@playwright/test` passing end-to-end against Vite + Laravel) | Complete | Playwright E2E + 79 Vitest specs + Vite build |
 | **Comprehensive Live Multi-Workflow Playwright E2E Suite** | Expanded `erp-flows.spec.ts` into 3 multi-workflow live end-to-end Chrome specs verifying Launchpad + `Cmd+K` Command Center, live Contacts partner creation + 360 statement modal, and Invoicing draft creation + General Ledger `JE:` posting + IAM/Modules routing with zero console/page errors | Complete | 3/3 Playwright E2E specs (13.4s) + 79 Vitest specs |
+| **Async Form Guards, CI Pipeline Hardening & Order-to-Cash Live E2E** | Guarded async reference-data submits across `InvoicingPage`, `SalesPage`, `PurchasePage`, `InventoryPage`, and `ProductsPage`; enforced `./vendor/bin/pint --test` and `@funaos/sdk` TypeScript verification in `.github/workflows/ci.yml` + `packages/sdk/package.json`; and verified full Order-to-Cash (`Products -> Inventory -> Sales Quotation -> Confirm -> Deliver -> Invoice`) + Launchpad Pinning in 4 live Playwright Chrome workflows | Complete | 4/4 Playwright E2E (27.6s) + 117 PHPUnit + 79 Vitest + Pint + SDK tsc + Vite build |
 
 ## 2. Verification Summary (2026-12-03)
 
 - **Backend Migrations & Seeders**: `php artisan migrate:fresh --seed` passed across all 19 migrations cleanly.
 - **Backend Code Style**: `./vendor/bin/pint --test` passed with zero style violations across all backend PHP files.
-- **Backend Tests**: `php artisan test` — **117 passed (1,426 assertions)** in `94.56s` across Unit & Feature suites (SQLite `:memory:`).
-- **Frontend & SDK Verification**: `npm test` (Vitest) — **79 passed** across 3 test files (`SdkClient.test.ts`, `CorePages.test.tsx`, `ModulePages.test.tsx`) covering **100% (41 / 41)** frontend Page components + `@funaos/sdk`; `npm run build` (`tsc -b && vite build`) transformed **2,239 modules** cleanly in `4.78s` with zero warnings; `npx playwright test` passed (**3 passed in 13.4s** against live local Vite + Laravel stack).
+- **Backend Tests**: `php artisan test` — **117 passed (1,426 assertions)** in `149.50s` across Unit & Feature suites (SQLite `:memory:`).
+- **Frontend & SDK Verification**: `@funaos/sdk` TypeScript check (`tsc --noEmit`) passed with zero errors; `npm test` (Vitest) — **79 passed** across 3 test files (`SdkClient.test.ts`, `CorePages.test.tsx`, `ModulePages.test.tsx`) covering **100% (41 / 41)** frontend Page components + `@funaos/sdk`; `npm run build` (`tsc -b && vite build`) transformed **2,239 modules** cleanly in `3.83s` with zero warnings; `npx playwright test` passed (**4 passed in 27.6s** against live local Vite + Laravel stack).
 
 ## 3. Remaining Environment & Optional Future Items
 

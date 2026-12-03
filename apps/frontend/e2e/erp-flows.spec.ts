@@ -88,4 +88,81 @@ test.describe('FunaOS End-to-End Business Workflows', () => {
 
     expect(pageErrors).toEqual([]);
   });
+
+  test('toggles Launchpad pin and completes Order-to-Cash (Inventory -> Sales -> Delivery -> Invoice)', async ({ page }) => {
+    const pageErrors: string[] = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+
+    await loginAsAdmin(page);
+
+    // Toggle pin state in FunaOS App Launchpad cleanly and restore
+    await page.getByRole('button', { name: /open app launchpad/i }).click();
+    await expect(page.getByRole('heading', { name: /funaos app launchpad/i })).toBeVisible();
+    const pinBtn = page.getByRole('button', { name: /^Pin Products$/i });
+    if (await pinBtn.isVisible()) {
+      await pinBtn.click();
+      await expect(page.getByRole('button', { name: /^Unpin Products$/i })).toBeVisible();
+      await page.getByRole('button', { name: /^Unpin Products$/i }).click();
+      await expect(page.getByRole('button', { name: /^Pin Products$/i })).toBeVisible();
+    }
+    await page.getByRole('button', { name: /close dialog/i }).click();
+
+    // Create a unique storable product on /products so inventory + sales have stock
+    const unique = Date.now();
+    const sku = `E2E-${unique}`;
+    const prodName = `E2E Appliance ${unique}`;
+    await page.goto('/products');
+    await expect(page.getByRole('heading', { name: /products & price lists/i })).toBeVisible();
+    await page.getByRole('button', { name: /new product/i }).click();
+    await expect(page.getByRole('heading', { name: /create product/i })).toBeVisible();
+    await page.locator('#p-sku').fill(sku);
+    await page.locator('#p-name').fill(prodName);
+    await page.getByRole('button', { name: /create product/i }).click();
+    await expect(page.getByRole('heading', { name: /create product/i })).toBeHidden({ timeout: 10000 });
+
+    // Replenish stock for the product on /inventory
+    await page.goto('/inventory');
+    await expect(page.getByRole('heading', { name: /inventory & warehouses/i })).toBeVisible();
+    await page.getByRole('button', { name: /stock adjustment/i }).click();
+    await expect(page.getByText(/record inventory adjustment/i)).toBeVisible();
+    await expect(page.locator('#adj-prod option').first()).toBeAttached();
+    const adjOpt = await page.locator('#adj-prod option', { hasText: sku }).getAttribute('value');
+    if (adjOpt) await page.locator('#adj-prod').selectOption(adjOpt);
+    await page.locator('#adj-delta').fill('5');
+    await page.getByRole('button', { name: /post move/i }).click();
+    await expect(page.getByText(/record inventory adjustment/i)).toBeHidden({ timeout: 10000 });
+
+    // Create Sales Quotation -> Confirm & Reserve -> Deliver Goods -> Create Invoice
+    await page.goto('/sales');
+    await expect(page.getByRole('heading', { name: /sales/i })).toBeVisible();
+    await page.getByRole('button', { name: /new quotation/i }).click();
+    await expect(page.getByRole('heading', { name: /create quotation/i })).toBeVisible();
+    await expect(page.locator('#so-cust option').first()).toBeAttached();
+    await expect(page.locator('#so-prod option').first()).toBeAttached();
+    const soProdOpt = await page.locator('#so-prod option', { hasText: sku }).getAttribute('value');
+    if (soProdOpt) await page.locator('#so-prod').selectOption(soProdOpt);
+    await page.locator('#so-qty').fill('1');
+    await page.getByRole('button', { name: /create quotation/i }).click();
+    await expect(page.getByRole('heading', { name: /create quotation/i })).toBeHidden({ timeout: 10000 });
+
+    const confirmBtn = page.getByRole('button', { name: /confirm & reserve/i }).first();
+    await expect(confirmBtn).toBeVisible();
+    await confirmBtn.click();
+
+    const deliverBtn = page.getByRole('button', { name: /deliver goods/i }).first();
+    await expect(deliverBtn).toBeVisible({ timeout: 10000 });
+    await deliverBtn.click();
+
+    const invoiceBtn = page.getByRole('button', { name: /create invoice/i }).first();
+    await expect(invoiceBtn).toBeVisible({ timeout: 10000 });
+    await invoiceBtn.click();
+    await expect(page.getByText(/invoiced/i).first()).toBeVisible({ timeout: 10000 });
+
+    await page.goto('/audit-logs');
+    await expect(page.getByRole('heading', { name: /audit/i })).toBeVisible();
+    await page.goto('/settings');
+    await expect(page.getByRole('heading', { name: /settings/i })).toBeVisible();
+
+    expect(pageErrors).toEqual([]);
+  });
 });

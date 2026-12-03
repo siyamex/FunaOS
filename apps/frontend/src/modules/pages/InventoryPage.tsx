@@ -341,7 +341,13 @@ export function InventoryPage() {
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
-              <Button loading={adjustMutation.isPending} onClick={() => adjustMutation.mutate()}>Post Move</Button>
+              <Button
+                loading={adjustMutation.isPending}
+                disabled={!(productId || productsRes?.data[0]?.id)}
+                onClick={() => adjustMutation.mutate()}
+              >
+                Post Move
+              </Button>
             </div>
           </div>
         </DialogContent>
@@ -397,7 +403,13 @@ export function InventoryPage() {
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <Button variant="outline" onClick={() => setTransferOpen(false)}>Cancel</Button>
-              <Button loading={transferMutation.isPending} onClick={() => transferMutation.mutate()}>Transfer Stock</Button>
+              <Button
+                loading={transferMutation.isPending}
+                disabled={!(productId || productsRes?.data[0]?.id) || !(fromWhId || d?.warehouses[0]?.id) || Number(transferQty) < 1}
+                onClick={() => transferMutation.mutate()}
+              >
+                Transfer Stock
+              </Button>
             </div>
           </div>
         </DialogContent>
@@ -442,7 +454,13 @@ export function InventoryPage() {
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <Button variant="outline" onClick={() => setCycleCountOpen(false)}>Cancel</Button>
-              <Button loading={cycleCountMutation.isPending} onClick={() => cycleCountMutation.mutate()}>Apply Cycle Count</Button>
+              <Button
+                loading={cycleCountMutation.isPending}
+                disabled={!(productId || productsRes?.data[0]?.id) || !(fromWhId || d?.warehouses[0]?.id)}
+                onClick={() => cycleCountMutation.mutate()}
+              >
+                Apply Cycle Count
+              </Button>
             </div>
           </div>
         </DialogContent>

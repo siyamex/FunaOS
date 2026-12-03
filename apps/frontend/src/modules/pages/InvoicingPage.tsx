@@ -366,7 +366,13 @@ export function InvoicingPage() {
             </div>
             <div className="flex justify-end gap-2 pt-2">
               <Button variant="outline" onClick={() => setCreateOpen(false)}>Cancel</Button>
-              <Button loading={createMutation.isPending} onClick={() => createMutation.mutate()}>Save Draft</Button>
+              <Button
+                loading={createMutation.isPending}
+                disabled={!(contactId || contactsRes?.data[0]?.id) || !desc.trim()}
+                onClick={() => createMutation.mutate()}
+              >
+                Save Draft
+              </Button>
             </div>
           </div>
         </DialogContent>

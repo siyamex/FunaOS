@@ -227,7 +227,7 @@ export function ProductsPage() {
             <Button
               className="w-full"
               loading={createPriceListMutation.isPending}
-              disabled={!plName.trim()}
+              disabled={!plName.trim() || !(plProdId || res?.data[0]?.id)}
               onClick={() => createPriceListMutation.mutate()}
             >
               Save Price List
