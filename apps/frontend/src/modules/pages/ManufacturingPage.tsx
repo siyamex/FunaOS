@@ -10,6 +10,7 @@ import { apiDownload, apiRequest } from '@/lib/api';
 import { useAppStore } from '@/store/useAppStore';
 
 interface ManufacturingOverview {
+  work_centers?: Array<{ id: string; code: string; name: string; cost_per_hour: string }>;
   boms: Array<{
     id: string;
     code: string;
@@ -29,6 +30,7 @@ interface ManufacturingOverview {
     shortages_count?: number;
     product: { sku: string; name: string };
     bom: { code: string };
+    work_center?: { code: string; name: string; cost_per_hour: string } | null;
   }>;
 }
 
@@ -56,8 +58,18 @@ export function ManufacturingPage() {
   const { addToast } = useAppStore();
   const [open, setOpen] = useState(false);
   const [bomId, setBomId] = useState('');
+  const [wcId, setWcId] = useState('');
   const [qty, setQty] = useState('2');
   const [mrpData, setMrpData] = useState<MrpAvailability | null>(null);
+  const [wcOpen, setWcOpen] = useState(false);
+  const [wcCode, setWcCode] = useState('');
+  const [wcName, setWcName] = useState('');
+  const [wcRate, setWcRate] = useState('45');
+  const [bomOpen, setBomOpen] = useState(false);
+  const [bomCode, setBomCode] = useState('');
+  const [bomProdId, setBomProdId] = useState('');
+  const [bomCompId, setBomCompId] = useState('');
+  const [bomCompQty, setBomCompQty] = useState('2');
 
   const checkMrp = async (id: string) => {
     try {
@@ -73,12 +85,55 @@ export function ManufacturingPage() {
     queryFn: () => apiRequest<ManufacturingOverview>('/manufacturing/overview'),
   });
 
+  const { data: productsRes } = useQuery({
+    queryKey: ['products'],
+    queryFn: () => apiRequest<Array<{ id: string; sku: string; name: string }>>('/products'),
+    enabled: bomOpen,
+  });
+
+  const createWcMutation = useMutation({
+    mutationFn: () =>
+      apiRequest('/manufacturing/work-centers', {
+        method: 'POST',
+        body: JSON.stringify({ code: wcCode, name: wcName, cost_per_hour: Number(wcRate || 0) }),
+      }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['manufacturing-overview'] });
+      setWcOpen(false);
+      setWcCode('');
+      setWcName('');
+      addToast({ title: 'Work center added', variant: 'success' });
+    },
+    onError: (e: Error) => addToast({ title: 'Error', description: e.message, variant: 'error' }),
+  });
+
+  const createBomMutation = useMutation({
+    mutationFn: () =>
+      apiRequest('/manufacturing/boms', {
+        method: 'POST',
+        body: JSON.stringify({
+          code: bomCode,
+          product_id: bomProdId || productsRes?.data[0]?.id,
+          quantity: 1,
+          lines: [{ component_product_id: bomCompId || productsRes?.data[1]?.id || productsRes?.data[0]?.id, quantity: Number(bomCompQty || 1) }],
+        }),
+      }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['manufacturing-overview'] });
+      setBomOpen(false);
+      setBomCode('');
+      addToast({ title: 'BOM created', variant: 'success' });
+    },
+    onError: (e: Error) => addToast({ title: 'BOM error', description: e.message, variant: 'error' }),
+  });
+
   const createMoMutation = useMutation({
     mutationFn: () =>
       apiRequest('/manufacturing/orders', {
         method: 'POST',
         body: JSON.stringify({
           bom_id: bomId || res?.data.boms[0]?.id,
+          work_center_id: wcId || undefined,
           quantity_to_produce: Number(qty),
         }),
       }),
@@ -130,6 +185,12 @@ export function ManufacturingPage() {
         <div className="flex flex-wrap items-center gap-2">
           <Button variant="outline" onClick={exportOrdersCsv}>
             <Download className="h-4 w-4" /> Export Orders CSV
+          </Button>
+          <Button variant="secondary" onClick={() => setWcOpen(true)}>
+            <Plus className="h-4 w-4" /> New Work Center
+          </Button>
+          <Button variant="secondary" onClick={() => setBomOpen(true)}>
+            <Plus className="h-4 w-4" /> New BOM
           </Button>
           {(d?.boms || []).length > 0 && (
             <Button onClick={() => setOpen(true)}>
@@ -261,9 +322,105 @@ export function ManufacturingPage() {
               <Label htmlFor="mo-qty">Quantity to Produce</Label>
               <Input id="mo-qty" type="number" min="1" value={qty} onChange={(e) => setQty(e.target.value)} />
             </div>
+            {(d?.work_centers || []).length > 0 && (
+              <div className="space-y-1">
+                <Label htmlFor="mo-wc">Work Center (Optional)</Label>
+                <select
+                  id="mo-wc"
+                  value={wcId}
+                  onChange={(e) => setWcId(e.target.value)}
+                  className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-sm"
+                >
+                  <option value="">None assigned</option>
+                  {(d?.work_centers || []).map((wc) => (
+                    <option key={wc.id} value={wc.id}>{wc.code} — {wc.name} (${Number(wc.cost_per_hour).toFixed(2)}/hr)</option>
+                  ))}
+                </select>
+              </div>
+            )}
             <div className="flex justify-end gap-2 pt-2">
               <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
               <Button loading={createMoMutation.isPending} onClick={() => createMoMutation.mutate()}>Create MO</Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={wcOpen} onOpenChange={setWcOpen}>
+        <DialogContent title="New Manufacturing Work Center">
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-1">
+                <Label htmlFor="wc-code">Code</Label>
+                <Input id="wc-code" value={wcCode} onChange={(e) => setWcCode(e.target.value)} placeholder="ASM-LINE-1" />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="wc-rate">Cost / Hour</Label>
+                <Input id="wc-rate" type="number" min="0" value={wcRate} onChange={(e) => setWcRate(e.target.value)} />
+              </div>
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="wc-name">Name</Label>
+              <Input id="wc-name" value={wcName} onChange={(e) => setWcName(e.target.value)} placeholder="Primary Assembly Cell" />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button variant="outline" onClick={() => setWcOpen(false)}>Cancel</Button>
+              <Button loading={createWcMutation.isPending} disabled={!wcCode.trim() || !wcName.trim()} onClick={() => createWcMutation.mutate()}>
+                Save Work Center
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={bomOpen} onOpenChange={setBomOpen}>
+        <DialogContent title="Create Bill of Materials">
+          <div className="space-y-3">
+            <div className="space-y-1">
+              <Label htmlFor="bom-code">BOM Code</Label>
+              <Input id="bom-code" value={bomCode} onChange={(e) => setBomCode(e.target.value)} placeholder="BOM-STD-1" />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="bom-prod">Finished Product</Label>
+              <select
+                id="bom-prod"
+                value={bomProdId || productsRes?.data[0]?.id || ''}
+                onChange={(e) => setBomProdId(e.target.value)}
+                className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-sm"
+              >
+                {(productsRes?.data || []).map((p) => (
+                  <option key={p.id} value={p.id}>{p.sku} — {p.name}</option>
+                ))}
+              </select>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <div className="col-span-2 space-y-1">
+                <Label htmlFor="bom-comp">Component SKU</Label>
+                <select
+                  id="bom-comp"
+                  value={bomCompId || productsRes?.data[1]?.id || productsRes?.data[0]?.id || ''}
+                  onChange={(e) => setBomCompId(e.target.value)}
+                  className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-sm"
+                >
+                  {(productsRes?.data || []).map((p) => (
+                    <option key={p.id} value={p.id}>{p.sku} — {p.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="bom-cqty">Qty Needed</Label>
+                <Input id="bom-cqty" type="number" min="0.01" step="0.01" value={bomCompQty} onChange={(e) => setBomCompQty(e.target.value)} />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button variant="outline" onClick={() => setBomOpen(false)}>Cancel</Button>
+              <Button
+                loading={createBomMutation.isPending}
+                disabled={!bomCode.trim() || !(bomProdId || productsRes?.data[0]?.id)}
+                onClick={() => createBomMutation.mutate()}
+              >
+                Save BOM
+              </Button>
             </div>
           </div>
         </DialogContent>

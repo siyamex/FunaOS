@@ -144,6 +144,7 @@ class FleetController
             'service_type' => ['required', 'string', 'max:64'],
             'cost' => ['required', 'numeric', 'min:0'],
             'odometer_km' => ['required', 'integer', 'min:0'],
+            'fuel_liters' => ['nullable', 'numeric', 'min:0'],
             'notes' => ['nullable', 'string', 'max:255'],
             'post_to_ledger' => ['boolean'],
         ]);
@@ -158,6 +159,7 @@ class FleetController
                 'service_type' => $data['service_type'],
                 'cost' => $costNormalized,
                 'odometer_km' => $data['odometer_km'],
+                'fuel_liters' => isset($data['fuel_liters']) ? Decimal::round((string) $data['fuel_liters'], 2) : null,
                 'notes' => $data['notes'] ?? null,
             ]);
 

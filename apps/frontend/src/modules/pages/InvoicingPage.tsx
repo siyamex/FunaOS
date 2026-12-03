@@ -36,6 +36,7 @@ export function InvoicingPage() {
   const [desc, setDesc] = useState('Consulting Services');
   const [price, setPrice] = useState('1200');
   const [taxPct, setTaxPct] = useState('10');
+  const [extraLines, setExtraLines] = useState<Array<{ description: string; quantity: string; unit_price: string; tax_rate_percent: string }>>([]);
 
   const [payInvoice, setPayInvoice] = useState<InvoiceRow | null>(null);
   const [payAmount, setPayAmount] = useState('');
@@ -78,12 +79,23 @@ export function InvoicingPage() {
         body: JSON.stringify({
           invoice_type: invoiceType,
           contact_id: contactId || contactsRes?.data[0]?.id,
-          lines: [{ description: desc, quantity: 1, unit_price: Number(price), tax_rate_percent: Number(taxPct) }],
+          lines: [
+            { description: desc, quantity: 1, unit_price: Number(price), tax_rate_percent: Number(taxPct) },
+            ...extraLines
+              .filter((l) => l.description.trim())
+              .map((l) => ({
+                description: l.description,
+                quantity: Number(l.quantity || 1),
+                unit_price: Number(l.unit_price || 0),
+                tax_rate_percent: Number(l.tax_rate_percent || 0),
+              })),
+          ],
         }),
       }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['invoices'] });
       setCreateOpen(false);
+      setExtraLines([]);
       addToast({ title: 'Draft invoice created', variant: 'success' });
     },
     onError: (e: Error) => addToast({ title: 'Error', description: e.message, variant: 'error' }),
@@ -366,6 +378,55 @@ export function InvoicingPage() {
                 <Input id="inv-tax" type="number" value={taxPct} onChange={(e) => setTaxPct(e.target.value)} />
               </div>
             </div>
+            {extraLines.map((line, idx) => (
+              <div key={idx} className="grid grid-cols-6 items-end gap-1.5 rounded-lg border border-slate-200 p-2 text-xs">
+                <div className="col-span-2">
+                  <Label>Description</Label>
+                  <Input
+                    value={line.description}
+                    onChange={(e) => setExtraLines((prev) => prev.map((r, i) => (i === idx ? { ...r, description: e.target.value } : r)))}
+                    placeholder="Additional item"
+                  />
+                </div>
+                <div>
+                  <Label>Qty</Label>
+                  <Input
+                    type="number"
+                    min="1"
+                    value={line.quantity}
+                    onChange={(e) => setExtraLines((prev) => prev.map((r, i) => (i === idx ? { ...r, quantity: e.target.value } : r)))}
+                  />
+                </div>
+                <div>
+                  <Label>Price</Label>
+                  <Input
+                    type="number"
+                    min="0"
+                    value={line.unit_price}
+                    onChange={(e) => setExtraLines((prev) => prev.map((r, i) => (i === idx ? { ...r, unit_price: e.target.value } : r)))}
+                  />
+                </div>
+                <div>
+                  <Label>Tax%</Label>
+                  <Input
+                    type="number"
+                    min="0"
+                    max="100"
+                    value={line.tax_rate_percent}
+                    onChange={(e) => setExtraLines((prev) => prev.map((r, i) => (i === idx ? { ...r, tax_rate_percent: e.target.value } : r)))}
+                  />
+                </div>
+                <Button size="sm" variant="ghost" onClick={() => setExtraLines((prev) => prev.filter((_, i) => i !== idx))}>Del</Button>
+              </div>
+            ))}
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => setExtraLines((prev) => [...prev, { description: '', quantity: '1', unit_price: '0', tax_rate_percent: taxPct }])}
+            >
+              <Plus className="h-3.5 w-3.5" /> Add Line
+            </Button>
             <div className="flex justify-end gap-2 pt-2">
               <Button variant="outline" onClick={() => setCreateOpen(false)}>Cancel</Button>
               <Button

@@ -384,14 +384,15 @@ class SalesController
     public function createInvoice(Request $request, string $id): JsonResponse
     {
         $this->ensureEnabled();
-        $order = SalesOrder::query()->with('lines')->findOrFail($id);
+        $order = SalesOrder::query()->with(['lines', 'contact'])->findOrFail($id);
         if (! in_array($order->status, ['confirmed', 'partially_delivered', 'delivered'], true)) {
             throw new DomainException('Order must be confirmed or delivered to generate an invoice.', 'INVALID_ORDER_STATE', 422);
         }
 
         $company = $this->context->company();
+        $termsDays = max(0, (int) ($order->contact?->payment_terms_days ?: 30));
 
-        $invoice = DB::transaction(function () use ($order, $company) {
+        $invoice = DB::transaction(function () use ($order, $company, $termsDays) {
             $seq = Invoice::query()->withoutGlobalScopes()->where('company_id', $company->id)->count() + 1;
             $invNumber = sprintf('INV-%s-%05d', now()->format('Y'), $seq);
 
@@ -402,7 +403,7 @@ class SalesController
                 'sales_order_id' => $order->id,
                 'status' => 'draft',
                 'issue_date' => now()->toDateString(),
-                'due_date' => now()->addDays(30)->toDateString(),
+                'due_date' => now()->addDays($termsDays)->toDateString(),
                 'currency_code' => $order->currency_code,
                 'subtotal' => $order->subtotal,
                 'tax_total' => $order->tax_total,

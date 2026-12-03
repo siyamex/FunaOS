@@ -51,10 +51,13 @@ final class PriceListService
 
     private function findBestRule(string $companyId, string $productId, string $qty, ?string $contactId): ?PriceListItem
     {
+        $today = now()->toDateString();
         $listQuery = PriceList::query()
             ->withoutGlobalScopes()
             ->where('company_id', $companyId)
-            ->where('is_active', true);
+            ->where('is_active', true)
+            ->where(fn ($q) => $q->whereNull('valid_from')->orWhereDate('valid_from', '<=', $today))
+            ->where(fn ($q) => $q->whereNull('valid_to')->orWhereDate('valid_to', '>=', $today));
 
         if ($contactId !== null) {
             $listQuery->where('contact_id', $contactId);

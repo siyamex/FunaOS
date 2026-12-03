@@ -11,7 +11,7 @@ class FleetMaintenanceLog extends Model
 {
     use BelongsToCompany, BelongsToTenant, HasUuids;
 
-    protected $fillable = ['tenant_id', 'company_id', 'vehicle_id', 'service_date', 'service_type', 'cost', 'odometer_km', 'notes'];
+    protected $fillable = ['tenant_id', 'company_id', 'vehicle_id', 'service_date', 'service_type', 'cost', 'odometer_km', 'fuel_liters', 'notes'];
 
     protected function casts(): array
     {

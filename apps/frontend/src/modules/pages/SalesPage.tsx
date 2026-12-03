@@ -54,6 +54,7 @@ export function SalesPage() {
   const [contactId, setContactId] = useState('');
   const [productId, setProductId] = useState('');
   const [quantity, setQuantity] = useState('2');
+  const [extraLines, setExtraLines] = useState<Array<{ product_id: string; quantity: string; discount_percent: string }>>([]);
   const [subPlan, setSubPlan] = useState('');
   const [subCycle, setSubCycle] = useState<'monthly' | 'quarterly' | 'annual'>('monthly');
   const [subAmount, setSubAmount] = useState('299');
@@ -84,15 +85,30 @@ export function SalesPage() {
         method: 'POST',
         body: JSON.stringify({
           contact_id: contactId || contactsRes?.data[0]?.id,
-          lines: [{ product_id: productId || productsRes?.data[0]?.id, quantity: Number(quantity) }],
+          lines: [
+            { product_id: productId || productsRes?.data[0]?.id, quantity: Number(quantity) },
+            ...extraLines
+              .filter((l) => l.product_id && Number(l.quantity) > 0)
+              .map((l) => ({ product_id: l.product_id, quantity: Number(l.quantity), discount_percent: Number(l.discount_percent || 0) })),
+          ],
         }),
       }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['sales-orders'] });
       setOpen(false);
+      setExtraLines([]);
       addToast({ title: 'Quotation created', variant: 'success' });
     },
     onError: (e: Error) => addToast({ title: 'Error', description: e.message, variant: 'error' }),
+  });
+
+  const reviseMutation = useMutation({
+    mutationFn: (id: string) => apiRequest(`/sales/orders/${id}/revise`, { method: 'POST', body: JSON.stringify({}) }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['sales-orders'] });
+      addToast({ title: 'Quotation revision created', variant: 'success' });
+    },
+    onError: (e: Error) => addToast({ title: 'Revision failed', description: e.message, variant: 'error' }),
   });
 
   const actionMutation = useMutation({
@@ -220,6 +236,9 @@ export function SalesPage() {
                 <div className="flex flex-wrap gap-2">
                   {o.status === 'draft' && (
                     <>
+                      <Button size="sm" variant="ghost" onClick={() => reviseMutation.mutate(o.id)}>
+                        Revise
+                      </Button>
                       <Button size="sm" variant="secondary" onClick={() => acceptMutation.mutate(o)}>
                         Electronic Accept
                       </Button>
@@ -389,6 +408,52 @@ export function SalesPage() {
               <Label htmlFor="so-qty">Quantity</Label>
               <Input id="so-qty" type="number" min="1" value={quantity} onChange={(e) => setQuantity(e.target.value)} />
             </div>
+            {extraLines.map((line, idx) => (
+              <div key={idx} className="grid grid-cols-5 items-end gap-2 rounded-lg border border-slate-200 p-2 text-xs">
+                <div className="col-span-2">
+                  <Label>Extra Product</Label>
+                  <select
+                    value={line.product_id}
+                    onChange={(e) => setExtraLines((prev) => prev.map((r, i) => (i === idx ? { ...r, product_id: e.target.value } : r)))}
+                    className="h-8 w-full rounded border border-slate-200 bg-white px-2 text-xs"
+                  >
+                    {(productsRes?.data || []).map((p) => (
+                      <option key={p.id} value={p.id}>{p.sku} — {p.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <Label>Qty</Label>
+                  <Input
+                    type="number"
+                    min="1"
+                    value={line.quantity}
+                    onChange={(e) => setExtraLines((prev) => prev.map((r, i) => (i === idx ? { ...r, quantity: e.target.value } : r)))}
+                  />
+                </div>
+                <div>
+                  <Label>Disc %</Label>
+                  <Input
+                    type="number"
+                    min="0"
+                    max="100"
+                    value={line.discount_percent}
+                    onChange={(e) => setExtraLines((prev) => prev.map((r, i) => (i === idx ? { ...r, discount_percent: e.target.value } : r)))}
+                  />
+                </div>
+                <Button size="sm" variant="ghost" onClick={() => setExtraLines((prev) => prev.filter((_, i) => i !== idx))}>Remove</Button>
+              </div>
+            ))}
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() =>
+                setExtraLines((prev) => [...prev, { product_id: productsRes?.data[0]?.id || '', quantity: '1', discount_percent: '0' }])
+              }
+            >
+              <Plus className="h-3.5 w-3.5" /> Add Product Line
+            </Button>
             <div className="flex justify-end gap-2 pt-2">
               <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
               <Button

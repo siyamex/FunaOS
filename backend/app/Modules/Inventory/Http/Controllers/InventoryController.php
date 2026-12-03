@@ -32,12 +32,39 @@ class InventoryController
         $company = $this->context->company();
         $this->inventory->ensureDefaultWarehouse($company);
 
+        $quants = StockQuant::query()
+            ->with(['product:id,sku,name,uom,cost_price', 'warehouse:id,code,name'])
+            ->get();
+
+        $totalValue = '0.000000';
+        $totalUnits = '0.000000';
+        $expiringSoon = 0;
+        $threshold = now()->addDays(30);
+
+        foreach ($quants as $q) {
+            if (Decimal::comp((string) $q->quantity_on_hand, '0') > 0) {
+                $totalUnits = Decimal::add($totalUnits, (string) $q->quantity_on_hand);
+                $totalValue = Decimal::add(
+                    $totalValue,
+                    Decimal::mul((string) $q->quantity_on_hand, (string) ($q->product?->cost_price ?? '0')),
+                );
+                if ($q->expiry_date && $q->expiry_date->lte($threshold)) {
+                    $expiringSoon++;
+                }
+            }
+        }
+
         return response()->json([
             'data' => [
                 'warehouses' => Warehouse::query()->with('locations')->orderBy('name')->get(),
-                'quants' => StockQuant::query()->with(['product:id,sku,name,uom', 'warehouse:id,code,name'])->get(),
+                'quants' => $quants,
                 'recent_moves' => StockMove::query()->with(['product:id,sku,name', 'warehouse:id,code'])->orderByDesc('created_at')->limit(40)->get(),
                 'reorder_proposals' => $this->inventory->reorderProposals($company->id),
+                'valuation' => [
+                    'total_value' => Decimal::round($totalValue, 2),
+                    'total_units' => Decimal::round($totalUnits, 2),
+                    'expiring_soon_count' => $expiringSoon,
+                ],
             ],
         ]);
     }
@@ -70,6 +97,7 @@ class InventoryController
             'warehouse_id' => ['nullable', 'uuid'],
             'quantity_delta' => ['required', 'numeric', 'not_in:0'],
             'lot_serial' => ['nullable', 'string', 'max:64'],
+            'expiry_date' => ['nullable', 'date'],
             'notes' => ['nullable', 'string', 'max:255'],
         ]);
 
@@ -88,6 +116,7 @@ class InventoryController
             lotSerial: $data['lot_serial'] ?? '',
             notes: $data['notes'] ?? 'Manual inventory adjustment',
             actor: $request->user(),
+            expiryDate: $data['expiry_date'] ?? null,
         );
 
         return response()->json(['data' => $move], 201);

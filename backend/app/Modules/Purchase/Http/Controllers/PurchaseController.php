@@ -357,8 +357,10 @@ class PurchaseController
     public function createBill(Request $request, string $id): JsonResponse
     {
         $this->ensureEnabled();
-        $po = PurchaseOrder::query()->with('lines.product')->findOrFail($id);
-        if ($po->status !== 'received') {
+        $po = PurchaseOrder::query()->with(['supplier', 'lines.product'])->findOrFail($id);
+        $allowPartial = (bool) $request->boolean('allow_partial_bill', false);
+
+        if ($po->status !== 'received' && ! ($allowPartial && $po->status === 'partially_received')) {
             throw new DomainException(
                 '3-Way Match enforcement: Goods must be received before creating a supplier bill.',
                 'THREE_WAY_MATCH_FAILED',
@@ -368,9 +370,56 @@ class PurchaseController
 
         $company = $this->context->company();
 
-        $bill = DB::transaction(function () use ($po, $company) {
+        $bill = DB::transaction(function () use ($po, $company, $allowPartial) {
             $seq = Invoice::query()->withoutGlobalScopes()->where('company_id', $company->id)->count() + 1;
             $billNumber = sprintf('BILL-%s-%05d', now()->format('Y'), $seq);
+
+            $billSubtotal = '0.000000';
+            $billTax = '0.000000';
+            $billLines = [];
+
+            foreach ($po->lines as $line) {
+                $targetQty = $allowPartial
+                    ? Decimal::sub((string) $line->received_quantity, (string) $line->billed_quantity)
+                    : (string) $line->received_quantity;
+
+                if (! $allowPartial && Decimal::comp($line->received_quantity, $line->quantity) < 0) {
+                    throw new DomainException("3-Way Match failed for {$line->description}: unreceived items.", 'THREE_WAY_MATCH_FAILED', 422);
+                }
+
+                if ($allowPartial && Decimal::comp($targetQty, '0') <= 0) {
+                    continue;
+                }
+
+                $sub = Decimal::round(Decimal::mul($targetQty, (string) $line->unit_cost), 2);
+                $tax = Decimal::round(Decimal::div(Decimal::mul($sub, (string) $line->tax_rate_percent), '100'), 2);
+                $tot = Decimal::add($sub, $tax);
+
+                $billSubtotal = Decimal::add($billSubtotal, $sub);
+                $billTax = Decimal::add($billTax, $tax);
+
+                $billLines[] = [
+                    'source_line' => $line,
+                    'bill_qty' => $targetQty,
+                    'payload' => [
+                        'product_id' => $line->product_id,
+                        'description' => $line->description,
+                        'quantity' => $targetQty,
+                        'unit_price' => $line->unit_cost,
+                        'tax_rate_percent' => $line->tax_rate_percent,
+                        'line_subtotal' => Decimal::normalize($sub),
+                        'line_tax' => Decimal::normalize($tax),
+                        'line_total' => $tot,
+                    ],
+                ];
+            }
+
+            if ($billLines === []) {
+                throw new DomainException('No unbilled received quantities remain on this purchase order.', 'THREE_WAY_MATCH_FAILED', 422);
+            }
+
+            $grandTotal = Decimal::add($billSubtotal, $billTax);
+            $terms = max(0, (int) ($po->supplier?->payment_terms_days ?: 30));
 
             $bill = Invoice::query()->create([
                 'invoice_number' => $billNumber,
@@ -379,36 +428,31 @@ class PurchaseController
                 'purchase_order_id' => $po->id,
                 'status' => 'draft',
                 'issue_date' => now()->toDateString(),
-                'due_date' => now()->addDays(30)->toDateString(),
+                'due_date' => now()->addDays($terms)->toDateString(),
                 'currency_code' => $po->currency_code,
-                'subtotal' => $po->subtotal,
-                'tax_total' => $po->tax_total,
-                'grand_total' => $po->grand_total,
+                'subtotal' => $billSubtotal,
+                'tax_total' => $billTax,
+                'grand_total' => $grandTotal,
                 'amount_paid' => '0.000000',
-                'amount_due' => $po->grand_total,
+                'amount_due' => $grandTotal,
                 'notes' => "3-way matched from {$po->po_number}",
             ]);
 
-            foreach ($po->lines as $line) {
-                if (Decimal::comp($line->received_quantity, $line->quantity) < 0) {
-                    throw new DomainException("3-Way Match failed for {$line->description}: unreceived items.", 'THREE_WAY_MATCH_FAILED', 422);
-                }
-
+            foreach ($billLines as $bl) {
                 InvoiceLine::query()->create([
                     'invoice_id' => $bill->id,
-                    'product_id' => $line->product_id,
-                    'description' => $line->description,
-                    'quantity' => $line->received_quantity,
-                    'unit_price' => $line->unit_cost,
-                    'tax_rate_percent' => $line->tax_rate_percent,
-                    'line_subtotal' => $line->line_subtotal,
-                    'line_tax' => $line->line_tax,
-                    'line_total' => $line->line_total,
+                    ...$bl['payload'],
                 ]);
-                $line->update(['billed_quantity' => $line->received_quantity]);
+                $bl['source_line']->update([
+                    'billed_quantity' => Decimal::add((string) $bl['source_line']->billed_quantity, $bl['bill_qty']),
+                ]);
             }
 
-            $po->update(['status' => 'billed']);
+            $po->load('lines');
+            $allBilled = $po->lines->every(fn (PurchaseOrderLine $l) => Decimal::comp((string) $l->billed_quantity, (string) $l->quantity) >= 0);
+            if ($allBilled) {
+                $po->update(['status' => 'billed']);
+            }
 
             return $bill;
         });

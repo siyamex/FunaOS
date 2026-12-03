@@ -84,6 +84,7 @@ final class InventoryService
         ?string $notes = null,
         ?User $actor = null,
         bool $allowNegative = false,
+        ?string $expiryDate = null,
     ): StockMove {
         $loc = $location ?? $this->defaultLocation($warehouse);
         $delta = Decimal::normalize($quantityDelta);
@@ -102,6 +103,7 @@ final class InventoryService
             $notes,
             $actor,
             $allowNegative,
+            $expiryDate,
         ) {
             $quant = StockQuant::query()
                 ->withoutGlobalScopes()
@@ -111,6 +113,17 @@ final class InventoryService
                 ->lockForUpdate()
                 ->first();
 
+            if (! $quant && $lotSerial === '' && Decimal::comp($delta, '0') < 0) {
+                $quant = StockQuant::query()
+                    ->withoutGlobalScopes()
+                    ->where('location_id', $loc->id)
+                    ->where('product_id', $product->id)
+                    ->where('quantity_on_hand', '>', 0)
+                    ->orderByRaw('CASE WHEN expiry_date IS NULL THEN 1 ELSE 0 END, expiry_date ASC')
+                    ->lockForUpdate()
+                    ->first();
+            }
+
             if (! $quant) {
                 $quant = StockQuant::query()->create([
                     'tenant_id' => $product->tenant_id,
@@ -119,9 +132,12 @@ final class InventoryService
                     'warehouse_id' => $warehouse->id,
                     'location_id' => $loc->id,
                     'lot_serial' => $lotSerial,
+                    'expiry_date' => $expiryDate,
                     'quantity_on_hand' => '0.000000',
                     'quantity_reserved' => '0.000000',
                 ]);
+            } elseif ($expiryDate && Decimal::comp($delta, '0') > 0) {
+                $quant->update(['expiry_date' => $expiryDate]);
             }
 
             $newQty = Decimal::add($quant->quantity_on_hand, $delta);
@@ -186,30 +202,49 @@ final class InventoryService
         $qty = Decimal::normalize($quantity);
 
         DB::transaction(function () use ($product, $loc, $qty) {
-            $quant = StockQuant::query()
+            $quants = StockQuant::query()
                 ->withoutGlobalScopes()
                 ->where('location_id', $loc->id)
                 ->where('product_id', $product->id)
-                ->where('lot_serial', '')
+                ->orderByRaw("CASE WHEN lot_serial = '' THEN 0 ELSE 1 END, CASE WHEN expiry_date IS NULL THEN 1 ELSE 0 END, expiry_date ASC")
                 ->lockForUpdate()
-                ->first();
+                ->get();
 
-            if (! $quant) {
+            if ($quants->isEmpty()) {
                 throw new DomainException("No stock available to reserve for {$product->sku}.", 'INSUFFICIENT_STOCK', 422);
             }
 
-            $available = Decimal::sub($quant->quantity_on_hand, $quant->quantity_reserved);
-            if (Decimal::comp($available, $qty) < 0) {
+            $totalAvailable = '0.000000';
+            foreach ($quants as $q) {
+                $avail = Decimal::sub($q->quantity_on_hand, $q->quantity_reserved);
+                if (Decimal::comp($avail, '0') > 0) {
+                    $totalAvailable = Decimal::add($totalAvailable, $avail);
+                }
+            }
+
+            if (Decimal::comp($totalAvailable, $qty) < 0) {
                 throw new DomainException(
-                    "Insufficient unreserved stock for {$product->sku}. Available: {$available}, needed: {$qty}",
+                    "Insufficient unreserved stock for {$product->sku}. Available: {$totalAvailable}, needed: {$qty}",
                     'INSUFFICIENT_STOCK',
                     422,
                 );
             }
 
-            $quant->update([
-                'quantity_reserved' => Decimal::add($quant->quantity_reserved, $qty),
-            ]);
+            $remainingToReserve = $qty;
+            foreach ($quants as $q) {
+                if (Decimal::comp($remainingToReserve, '0') <= 0) {
+                    break;
+                }
+                $avail = Decimal::sub($q->quantity_on_hand, $q->quantity_reserved);
+                if (Decimal::comp($avail, '0') <= 0) {
+                    continue;
+                }
+                $take = Decimal::comp($avail, $remainingToReserve) >= 0 ? $remainingToReserve : $avail;
+                $q->update([
+                    'quantity_reserved' => Decimal::add($q->quantity_reserved, $take),
+                ]);
+                $remainingToReserve = Decimal::sub($remainingToReserve, $take);
+            }
         });
     }
 
@@ -227,22 +262,25 @@ final class InventoryService
         $loc = $this->defaultLocation($warehouse);
 
         DB::transaction(function () use ($product, $loc, $qty) {
-            $quant = StockQuant::query()
+            $quants = StockQuant::query()
                 ->withoutGlobalScopes()
                 ->where('location_id', $loc->id)
                 ->where('product_id', $product->id)
-                ->where('lot_serial', '')
+                ->where('quantity_reserved', '>', 0)
                 ->lockForUpdate()
-                ->first();
+                ->get();
 
-            if (! $quant) {
-                return;
+            $remaining = $qty;
+            foreach ($quants as $quant) {
+                if (Decimal::comp($remaining, '0') <= 0) {
+                    break;
+                }
+                $release = Decimal::comp($quant->quantity_reserved, $remaining) >= 0 ? $remaining : $quant->quantity_reserved;
+                $quant->update([
+                    'quantity_reserved' => Decimal::sub($quant->quantity_reserved, $release),
+                ]);
+                $remaining = Decimal::sub($remaining, $release);
             }
-
-            $remaining = Decimal::sub($quant->quantity_reserved, $qty);
-            $quant->update([
-                'quantity_reserved' => Decimal::comp($remaining, '0') > 0 ? $remaining : '0.000000',
-            ]);
         });
     }
 

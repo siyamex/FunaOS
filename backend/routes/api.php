@@ -156,6 +156,7 @@ Route::prefix('v1')->group(function () {
         Route::prefix('products')->group(function () {
             Route::get('/', [ProductsController::class, 'index'])->middleware('permission:products.catalog.view');
             Route::post('/', [ProductsController::class, 'store'])->middleware('permission:products.catalog.manage');
+            Route::patch('/{id}', [ProductsController::class, 'update'])->middleware('permission:products.catalog.manage');
             Route::get('/export', [ProductsController::class, 'exportCsv'])->middleware('permission:products.catalog.view');
             Route::get('/lookup', [ProductsController::class, 'lookup'])->middleware('permission:products.catalog.view');
             Route::get('/categories', [ProductsController::class, 'categories'])->middleware('permission:products.catalog.view');
@@ -245,6 +246,9 @@ Route::prefix('v1')->group(function () {
             Route::post('/bank-statements/auto-match', [AccountingController::class, 'autoMatchBankStatements'])->middleware('permission:accounting.ledger.manage');
             Route::post('/assets', [AccountingController::class, 'storeAsset'])->middleware('permission:accounting.ledger.manage');
             Route::post('/assets/{id}/depreciate', [AccountingController::class, 'depreciateAsset'])->middleware('permission:accounting.ledger.manage');
+            Route::post('/assets/{id}/dispose', [AccountingController::class, 'disposeAsset'])->middleware('permission:accounting.ledger.manage');
+            Route::post('/recurring', [AccountingController::class, 'storeRecurringJournal'])->middleware('permission:accounting.ledger.manage');
+            Route::post('/recurring/{id}/run', [AccountingController::class, 'runRecurringJournal'])->middleware('permission:accounting.ledger.manage');
             Route::post('/currency-rates', [AccountingController::class, 'storeCurrencyRate'])->middleware('permission:accounting.ledger.manage');
             Route::post('/budgets', [AccountingController::class, 'storeBudget'])->middleware('permission:accounting.ledger.manage');
         });
@@ -254,12 +258,14 @@ Route::prefix('v1')->group(function () {
             Route::get('/overview', [HrController::class, 'overview'])->middleware('permission:hr.employees.view');
             Route::get('/employees/export', [HrController::class, 'exportEmployeesCsv'])->middleware('permission:hr.employees.view');
             Route::post('/employees', [HrController::class, 'storeEmployee'])->middleware('permission:hr.employees.manage');
+            Route::patch('/employees/{id}', [HrController::class, 'updateEmployee'])->middleware('permission:hr.employees.manage');
             Route::post('/attendance', [HrController::class, 'recordAttendance'])->middleware('permission:hr.employees.manage');
             Route::post('/leave', [HrController::class, 'requestLeave'])->middleware('permission:hr.employees.view');
             Route::post('/leave/{id}/approve', [HrController::class, 'approveLeave'])->middleware('permission:hr.employees.manage');
             Route::post('/leave/{id}/reject', [HrController::class, 'rejectLeave'])->middleware('permission:hr.employees.manage');
             Route::post('/jobs', [HrController::class, 'storeJob'])->middleware('permission:hr.employees.manage');
             Route::post('/jobs/{jobId}/applicants', [HrController::class, 'addApplicant'])->middleware('permission:hr.employees.manage');
+            Route::patch('/applicants/{applicantId}/stage', [HrController::class, 'updateApplicantStage'])->middleware('permission:hr.employees.manage');
             Route::post('/applicants/{applicantId}/hire', [HrController::class, 'hireApplicant'])->middleware('permission:hr.employees.manage');
         });
 
@@ -289,6 +295,7 @@ Route::prefix('v1')->group(function () {
             Route::get('/tickets/export', [HelpdeskController::class, 'exportCsv'])->middleware('permission:helpdesk.tickets.view');
             Route::post('/tickets', [HelpdeskController::class, 'store'])->middleware('permission:helpdesk.tickets.manage');
             Route::post('/tickets/{id}/stage', [HelpdeskController::class, 'updateStage'])->middleware('permission:helpdesk.tickets.manage');
+            Route::patch('/tickets/{id}/assign', [HelpdeskController::class, 'assignTicket'])->middleware('permission:helpdesk.tickets.manage');
             Route::post('/tickets/{id}/comments', [HelpdeskController::class, 'addComment'])->middleware('permission:helpdesk.tickets.manage');
             Route::post('/tickets/{id}/escalate', [HelpdeskController::class, 'escalateToProject'])->middleware('permission:helpdesk.tickets.manage');
         });

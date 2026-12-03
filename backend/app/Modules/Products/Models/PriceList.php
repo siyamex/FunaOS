@@ -22,6 +22,8 @@ class PriceList extends Model
         'contact_id',
         'is_default',
         'is_active',
+        'valid_from',
+        'valid_to',
     ];
 
     protected function casts(): array
@@ -29,6 +31,8 @@ class PriceList extends Model
         return [
             'is_default' => 'boolean',
             'is_active' => 'boolean',
+            'valid_from' => 'date',
+            'valid_to' => 'date',
         ];
     }
 

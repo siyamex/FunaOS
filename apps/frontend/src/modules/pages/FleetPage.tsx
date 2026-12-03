@@ -4,6 +4,7 @@ import { Download, Plus, Wrench } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { Dialog, DialogContent } from '@/components/ui/Dialog';
 import { Input, Label } from '@/components/ui/Input';
 import { apiDownload, apiRequest } from '@/lib/api';
 import { useAppStore } from '@/store/useAppStore';
@@ -15,7 +16,7 @@ interface VehicleRow {
   odometer_km: number;
   status: string;
   total_maintenance_cost?: string;
-  maintenance_logs: Array<{ id: string; service_date: string; service_type: string; cost: string }>;
+  maintenance_logs: Array<{ id: string; service_date: string; service_type: string; cost: string; fuel_liters?: string | null }>;
 }
 
 export function FleetPage() {
@@ -25,6 +26,12 @@ export function FleetPage() {
   const [model, setModel] = useState('');
   const [odometer, setOdometer] = useState('15000');
   const [postToLedger, setPostToLedger] = useState(true);
+  const [serviceVehicle, setServiceVehicle] = useState<VehicleRow | null>(null);
+  const [svcType, setSvcType] = useState('Routine Inspection & Oil');
+  const [svcCost, setSvcCost] = useState('180');
+  const [svcOdo, setSvcOdo] = useState('');
+  const [svcFuel, setSvcFuel] = useState('');
+  const [svcNotes, setSvcNotes] = useState('');
 
   const { data: res } = useQuery({
     queryKey: ['fleet-vehicles'],
@@ -47,19 +54,24 @@ export function FleetPage() {
   });
 
   const logServiceMutation = useMutation({
-    mutationFn: (v: VehicleRow) =>
-      apiRequest(`/fleet/vehicles/${v.id}/maintenance`, {
+    mutationFn: () =>
+      apiRequest(`/fleet/vehicles/${serviceVehicle!.id}/maintenance`, {
         method: 'POST',
         body: JSON.stringify({
-          service_type: 'Routine Inspection & Oil',
-          cost: 180,
-          odometer_km: v.odometer_km + 500,
+          service_type: svcType,
+          cost: Number(svcCost),
+          odometer_km: Number(svcOdo || (serviceVehicle!.odometer_km + 500)),
+          fuel_liters: svcFuel ? Number(svcFuel) : undefined,
+          notes: svcNotes || undefined,
           post_to_ledger: postToLedger,
         }),
       }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['fleet-vehicles'] });
       await queryClient.invalidateQueries({ queryKey: ['accounting-overview'] });
+      setServiceVehicle(null);
+      setSvcFuel('');
+      setSvcNotes('');
       addToast({ title: postToLedger ? 'Service logged & posted to GL' : 'Service logged', variant: 'success' });
     },
     onError: (e: Error) => addToast({ title: 'Service blocked', description: e.message, variant: 'error' }),
@@ -131,7 +143,15 @@ export function FleetPage() {
                   </div>
                   <p className="mt-1 text-slate-600">{v.model_name} · {v.odometer_km.toLocaleString()} km · {v.maintenance_logs.length} services</p>
                 </div>
-                <Button size="sm" variant="outline" disabled={v.status === 'retired'} onClick={() => logServiceMutation.mutate(v)}>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  disabled={v.status === 'retired'}
+                  onClick={() => {
+                    setServiceVehicle(v);
+                    setSvcOdo(String(v.odometer_km + 500));
+                  }}
+                >
                   <Wrench className="h-3.5 w-3.5" /> Log Service
                 </Button>
               </Card>
@@ -158,6 +178,41 @@ export function FleetPage() {
           </Button>
         </Card>
       </div>
+
+      <Dialog open={!!serviceVehicle} onOpenChange={(o) => !o && setServiceVehicle(null)}>
+        <DialogContent title={`Log Service & Fuel — ${serviceVehicle?.plate_number ?? ''}`}>
+          <div className="space-y-3">
+            <div className="space-y-1">
+              <Label htmlFor="fl-svc">Service / Expense Type</Label>
+              <Input id="fl-svc" value={svcType} onChange={(e) => setSvcType(e.target.value)} />
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <div className="space-y-1">
+                <Label htmlFor="fl-svc-cost">Cost</Label>
+                <Input id="fl-svc-cost" type="number" min="0" value={svcCost} onChange={(e) => setSvcCost(e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="fl-svc-odo">Odometer (km)</Label>
+                <Input id="fl-svc-odo" type="number" min="0" value={svcOdo} onChange={(e) => setSvcOdo(e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="fl-fuel">Fuel (Liters)</Label>
+                <Input id="fl-fuel" type="number" min="0" value={svcFuel} onChange={(e) => setSvcFuel(e.target.value)} placeholder="Optional" />
+              </div>
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="fl-svc-notes">Notes</Label>
+              <Input id="fl-svc-notes" value={svcNotes} onChange={(e) => setSvcNotes(e.target.value)} placeholder="Vendor / workshop details" />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button variant="outline" onClick={() => setServiceVehicle(null)}>Cancel</Button>
+              <Button loading={logServiceMutation.isPending} disabled={!svcType.trim()} onClick={() => logServiceMutation.mutate()}>
+                Submit Service
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

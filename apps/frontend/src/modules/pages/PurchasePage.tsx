@@ -36,6 +36,7 @@ export function PurchasePage() {
   const [supplierId, setSupplierId] = useState('');
   const [productId, setProductId] = useState('');
   const [quantity, setQuantity] = useState('10');
+  const [extraLines, setExtraLines] = useState<Array<{ product_id: string; quantity: string }>>([]);
   const [partialPo, setPartialPo] = useState<PoRow | null>(null);
   const [partialQty, setPartialQty] = useState('1');
 
@@ -58,12 +59,18 @@ export function PurchasePage() {
         method: 'POST',
         body: JSON.stringify({
           supplier_id: supplierId || suppliersRes?.data[0]?.id,
-          lines: [{ product_id: productId || productsRes?.data[0]?.id, quantity: Number(quantity) }],
+          lines: [
+            { product_id: productId || productsRes?.data[0]?.id, quantity: Number(quantity) },
+            ...extraLines
+              .filter((l) => l.product_id && Number(l.quantity) > 0)
+              .map((l) => ({ product_id: l.product_id, quantity: Number(l.quantity) })),
+          ],
         }),
       }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['purchase-orders'] });
       setOpen(false);
+      setExtraLines([]);
       addToast({ title: 'Purchase request created', variant: 'success' });
     },
     onError: (e: Error) => addToast({ title: 'Error', description: e.message, variant: 'error' }),
@@ -155,6 +162,15 @@ export function PurchasePage() {
                     )}
                   </>
                 )}
+                {po.status === 'partially_received' && (
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    onClick={() => actionMutation.mutate({ id: po.id, action: 'bill', body: { allow_partial_bill: true } })}
+                  >
+                    Bill Received Qty
+                  </Button>
+                )}
                 {po.status === 'received' && (
                   <Button size="sm" variant="outline" onClick={() => actionMutation.mutate({ id: po.id, action: 'bill' })}>
                     3-Way Match & Bill
@@ -209,6 +225,40 @@ export function PurchasePage() {
               <Label htmlFor="po-qty">Quantity</Label>
               <Input id="po-qty" type="number" min="1" value={quantity} onChange={(e) => setQuantity(e.target.value)} />
             </div>
+            {extraLines.map((line, idx) => (
+              <div key={idx} className="grid grid-cols-4 items-end gap-2 rounded-lg border border-slate-200 p-2 text-xs">
+                <div className="col-span-2">
+                  <Label>Extra Product</Label>
+                  <select
+                    value={line.product_id}
+                    onChange={(e) => setExtraLines((prev) => prev.map((r, i) => (i === idx ? { ...r, product_id: e.target.value } : r)))}
+                    className="h-8 w-full rounded border border-slate-200 bg-white px-2 text-xs"
+                  >
+                    {(productsRes?.data || []).map((p) => (
+                      <option key={p.id} value={p.id}>{p.sku} — {p.name}</option>
+                    ))}
+                  </select>
+                </div>
+                <div>
+                  <Label>Qty</Label>
+                  <Input
+                    type="number"
+                    min="1"
+                    value={line.quantity}
+                    onChange={(e) => setExtraLines((prev) => prev.map((r, i) => (i === idx ? { ...r, quantity: e.target.value } : r)))}
+                  />
+                </div>
+                <Button size="sm" variant="ghost" onClick={() => setExtraLines((prev) => prev.filter((_, i) => i !== idx))}>Remove</Button>
+              </div>
+            ))}
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => setExtraLines((prev) => [...prev, { product_id: productsRes?.data[0]?.id || '', quantity: '1' }])}
+            >
+              <Plus className="h-3.5 w-3.5" /> Add Line Item
+            </Button>
             <div className="flex justify-end gap-2 pt-2">
               <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
               <Button

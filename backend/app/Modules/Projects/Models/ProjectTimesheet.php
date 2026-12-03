@@ -11,7 +11,7 @@ class ProjectTimesheet extends Model
 {
     use BelongsToCompany, BelongsToTenant, HasUuids;
 
-    protected $fillable = ['tenant_id', 'company_id', 'project_id', 'task_id', 'user_id', 'work_date', 'hours', 'is_billable', 'description'];
+    protected $fillable = ['tenant_id', 'company_id', 'project_id', 'task_id', 'user_id', 'work_date', 'hours', 'is_billable', 'description', 'invoice_id'];
 
     protected function casts(): array
     {

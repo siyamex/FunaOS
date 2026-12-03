@@ -8,6 +8,7 @@ use App\Core\Shared\CsvExport;
 use App\Core\Shared\Decimal;
 use App\Core\Shared\Exceptions\DomainException;
 use App\Core\Tenancy\CompanyContext;
+use App\Core\Tenancy\Models\Department;
 use App\Modules\Hr\Models\Attendance;
 use App\Modules\Hr\Models\Employee;
 use App\Modules\Hr\Models\JobApplicant;
@@ -33,6 +34,7 @@ class HrController
         return response()->json([
             'data' => [
                 'employees' => Employee::query()->orderBy('full_name')->get(),
+                'departments' => Department::query()->orderBy('name')->get(['id', 'code', 'name']),
                 'attendances' => Attendance::query()->with('employee:id,full_name,employee_code')->orderByDesc('work_date')->limit(30)->get(),
                 'leave_requests' => LeaveRequest::query()->with('employee:id,full_name,employee_code')->orderByDesc('created_at')->get(),
                 'job_postings' => JobPosting::query()->with('applicants')->orderByDesc('created_at')->get(),
@@ -49,6 +51,9 @@ class HrController
             'work_email' => ['required', 'email'],
             'job_title' => ['required', 'string', 'max:120'],
             'hire_date' => ['required', 'date'],
+            'contract_end_date' => ['nullable', 'date'],
+            'department_id' => ['nullable', 'uuid'],
+            'manager_id' => ['nullable', 'uuid'],
             'base_salary' => ['required', 'numeric', 'min:0'],
             'employment_type' => ['sometimes', 'in:full_time,part_time,contractor'],
         ]);
@@ -64,6 +69,33 @@ class HrController
         $this->audit->record('hr.employee.created', 'employee', $emp->id, null, ['employee_code' => $emp->employee_code, 'full_name' => $emp->full_name]);
 
         return response()->json(['data' => $emp->fresh()], 201);
+    }
+
+    public function updateEmployee(Request $request, string $id): JsonResponse
+    {
+        $this->ensureEnabled();
+        $emp = Employee::query()->findOrFail($id);
+
+        $data = $request->validate([
+            'full_name' => ['sometimes', 'string', 'max:255'],
+            'job_title' => ['sometimes', 'string', 'max:120'],
+            'employment_type' => ['sometimes', 'in:full_time,part_time,contractor'],
+            'department_id' => ['nullable', 'uuid'],
+            'manager_id' => ['nullable', 'uuid'],
+            'contract_end_date' => ['nullable', 'date'],
+            'base_salary' => ['sometimes', 'numeric', 'min:0'],
+            'status' => ['sometimes', 'in:active,on_leave,terminated'],
+        ]);
+
+        if (isset($data['base_salary'])) {
+            $data['base_salary'] = Decimal::normalize((string) $data['base_salary']);
+        }
+
+        $old = $emp->only(array_keys($data));
+        $emp->update($data);
+        $this->audit->record('hr.employee.updated', 'employee', $emp->id, $old, $data);
+
+        return response()->json(['data' => $emp->fresh()]);
     }
 
     public function recordAttendance(Request $request): JsonResponse
@@ -224,6 +256,21 @@ class HrController
         ]);
 
         return response()->json(['data' => $applicant], 201);
+    }
+
+    public function updateApplicantStage(Request $request, string $applicantId): JsonResponse
+    {
+        $this->ensureEnabled();
+        $applicant = JobApplicant::query()->findOrFail($applicantId);
+        $data = $request->validate([
+            'stage' => ['required', 'in:applied,screening,interview,offer,rejected'],
+        ]);
+
+        $old = $applicant->stage;
+        $applicant->update(['stage' => $data['stage']]);
+        $this->audit->record('hr.applicant.stage_changed', 'job_applicant', $applicant->id, ['stage' => $old], ['stage' => $applicant->stage]);
+
+        return response()->json(['data' => $applicant->fresh()]);
     }
 
     public function hireApplicant(Request $request, string $applicantId): JsonResponse

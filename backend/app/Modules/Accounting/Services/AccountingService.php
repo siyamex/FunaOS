@@ -16,6 +16,7 @@ use App\Modules\Accounting\Models\Journal;
 use App\Modules\Accounting\Models\JournalEntry;
 use App\Modules\Accounting\Models\JournalEntryLine;
 use App\Modules\Accounting\Models\Payment;
+use App\Modules\Accounting\Models\RecurringJournal;
 use App\Modules\Invoicing\Models\Invoice;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -968,6 +969,105 @@ final class AccountingService
             'remaining_unreconciled_count' => $remaining,
             'matched_line_ids' => $matchedLineIds,
         ];
+    }
+
+    /**
+     * Dispose of a fixed asset, clearing cost and accumulated depreciation while posting gain/loss to GL.
+     */
+    public function disposeFixedAsset(FixedAsset $asset, Company $company, string $disposalAmount, ?User $actor = null): FixedAsset
+    {
+        if ($asset->status === 'disposed') {
+            throw new DomainException('Fixed asset has already been disposed.', 'ASSET_ALREADY_DISPOSED', 422);
+        }
+
+        $proceeds = Decimal::normalize($disposalAmount);
+        $this->ensureDefaultCoa($company);
+
+        $assetAcc = Account::query()->withoutGlobalScopes()->where('company_id', $company->id)->where('code', '1500')->firstOrFail();
+        $accumAcc = Account::query()->withoutGlobalScopes()->where('company_id', $company->id)->where('code', '1510')->firstOrFail();
+        $bankAcc = $this->accountBySubType($company->id, 'bank');
+        $gainAcc = Account::query()->withoutGlobalScopes()->where('company_id', $company->id)->where('code', '4000')->firstOrFail();
+        $lossAcc = Account::query()->withoutGlobalScopes()->where('company_id', $company->id)->where('code', '6000')->firstOrFail();
+        $journal = Journal::query()->withoutGlobalScopes()->where('company_id', $company->id)->where('code', 'GEN')->firstOrFail();
+
+        $acq = (string) $asset->acquisition_cost;
+        $accum = (string) $asset->accumulated_depreciation;
+        $nbv = Decimal::sub($acq, $accum);
+        $diff = Decimal::sub($proceeds, $nbv);
+
+        $lines = [
+            ['account_id' => $assetAcc->id, 'description' => "Clear Asset {$asset->asset_code}", 'debit' => '0', 'credit' => $acq],
+        ];
+        if (Decimal::comp($accum, '0') > 0) {
+            $lines[] = ['account_id' => $accumAcc->id, 'description' => "Clear Accum Depr {$asset->asset_code}", 'debit' => $accum, 'credit' => '0'];
+        }
+        if (Decimal::comp($proceeds, '0') > 0) {
+            $lines[] = ['account_id' => $bankAcc->id, 'description' => "Disposal Proceeds {$asset->asset_code}", 'debit' => $proceeds, 'credit' => '0'];
+        }
+        if (Decimal::comp($diff, '0') > 0) {
+            $lines[] = ['account_id' => $gainAcc->id, 'description' => "Gain on Disposal {$asset->asset_code}", 'debit' => '0', 'credit' => $diff];
+        } elseif (Decimal::comp($diff, '0') < 0) {
+            $lines[] = ['account_id' => $lossAcc->id, 'description' => "Loss on Disposal {$asset->asset_code}", 'debit' => ltrim($diff, '-'), 'credit' => '0'];
+        }
+
+        return DB::transaction(function () use ($asset, $company, $journal, $lines, $proceeds, $actor) {
+            $this->createAndPostEntry(
+                company: $company,
+                journal: $journal,
+                entryDate: now()->toDateString(),
+                lines: $lines,
+                reference: "DISP-{$asset->asset_code}",
+                sourceType: 'fixed_asset_disposal',
+                sourceId: $asset->id,
+                actor: $actor,
+            );
+
+            $asset->update([
+                'status' => 'disposed',
+                'disposed_at' => now()->toDateString(),
+                'disposal_amount' => $proceeds,
+            ]);
+
+            return $asset->fresh();
+        });
+    }
+
+    /**
+     * Execute a recurring journal template and advance its next run date cleanly.
+     */
+    public function runRecurringJournal(RecurringJournal $template, Company $company, ?User $actor = null): JournalEntry
+    {
+        if (! $template->is_active) {
+            throw new DomainException('Recurring journal schedule is paused.', 'RECURRING_JOURNAL_PAUSED', 422);
+        }
+
+        $journal = Journal::query()->withoutGlobalScopes()->findOrFail($template->journal_id);
+
+        return DB::transaction(function () use ($template, $company, $journal, $actor) {
+            $entry = $this->createAndPostEntry(
+                company: $company,
+                journal: $journal,
+                entryDate: $template->next_run_date->toDateString(),
+                lines: $template->lines,
+                reference: "REC-{$template->name}",
+                sourceType: 'recurring_journal',
+                sourceId: $template->id,
+                actor: $actor,
+            );
+
+            $nextDate = match ($template->frequency) {
+                'quarterly' => $template->next_run_date->copy()->addMonths(3),
+                'annual' => $template->next_run_date->copy()->addYear(),
+                default => $template->next_run_date->copy()->addMonth(),
+            };
+
+            $template->update([
+                'next_run_date' => $nextDate->toDateString(),
+                'last_run_at' => now(),
+            ]);
+
+            return $entry;
+        });
     }
 
     private function assertBalanced(string $debit, string $credit): void

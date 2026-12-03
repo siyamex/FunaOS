@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
-import { Download, Plus, Tag } from 'lucide-react';
+import { Download, FolderTree, Pencil, Plus, Tag } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -22,6 +22,7 @@ interface ProductRow {
   sale_price: string;
   cost_price: string;
   tax_rate_percent: string;
+  track_serial_lot?: boolean;
   reorder_min_qty: string;
 }
 
@@ -37,7 +38,7 @@ interface PriceListRow {
 export function ProductsPage() {
   const queryClient = useQueryClient();
   const { addToast } = useAppStore();
-  const [tab, setTab] = useState<'catalog' | 'pricelists'>('catalog');
+  const [tab, setTab] = useState<'catalog' | 'pricelists' | 'categories'>('catalog');
   const [open, setOpen] = useState(false);
   useQuickCreateTrigger(() => {
     setTab('catalog');
@@ -50,11 +51,22 @@ export function ProductsPage() {
   const [salePrice, setSalePrice] = useState('100');
   const [costPrice, setCostPrice] = useState('60');
   const [taxRate, setTaxRate] = useState('10');
+  const [trackSerialLot, setTrackSerialLot] = useState(false);
+  const [editProduct, setEditProduct] = useState<ProductRow | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editSale, setEditSale] = useState('');
+  const [editCost, setEditCost] = useState('');
+  const [editTax, setEditTax] = useState('');
+  const [catCode, setCatCode] = useState('');
+  const [catName, setCatName] = useState('');
 
   const [plName, setPlName] = useState('');
   const [plProdId, setPlProdId] = useState('');
   const [plMinQty, setPlMinQty] = useState('10');
   const [plPrice, setPlPrice] = useState('85');
+  const [plDiscount, setPlDiscount] = useState('0');
+  const [plValidFrom, setPlValidFrom] = useState('');
+  const [plValidTo, setPlValidTo] = useState('');
   const [plDefault, setPlDefault] = useState(true);
 
   const { data: res } = useQuery({
@@ -67,6 +79,45 @@ export function ProductsPage() {
     queryFn: () => apiRequest<PriceListRow[]>('/products/price-lists'),
   });
 
+  const { data: catsRes } = useQuery({
+    queryKey: ['product-categories'],
+    queryFn: () => apiRequest<Array<{ id: string; code: string; name: string }>>('/products/categories'),
+  });
+
+  const createCategoryMutation = useMutation({
+    mutationFn: () =>
+      apiRequest('/products/categories', {
+        method: 'POST',
+        body: JSON.stringify({ code: catCode, name: catName }),
+      }),
+    onSuccess: async () => {
+      setCatCode('');
+      setCatName('');
+      await queryClient.invalidateQueries({ queryKey: ['product-categories'] });
+      addToast({ title: 'Product category created', variant: 'success' });
+    },
+    onError: (e: Error) => addToast({ title: 'Error', description: e.message, variant: 'error' }),
+  });
+
+  const updateProductMutation = useMutation({
+    mutationFn: () =>
+      apiRequest(`/products/${editProduct!.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          name: editName,
+          sale_price: Number(editSale),
+          cost_price: Number(editCost),
+          tax_rate_percent: Number(editTax),
+        }),
+      }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['products'] });
+      setEditProduct(null);
+      addToast({ title: 'Product updated', variant: 'success' });
+    },
+    onError: (e: Error) => addToast({ title: 'Update failed', description: e.message, variant: 'error' }),
+  });
+
   const createPriceListMutation = useMutation({
     mutationFn: () =>
       apiRequest('/products/price-lists', {
@@ -74,18 +125,22 @@ export function ProductsPage() {
         body: JSON.stringify({
           name: plName,
           is_default: plDefault,
+          valid_from: plValidFrom || undefined,
+          valid_to: plValidTo || undefined,
           items: [
             {
               product_id: plProdId || res?.data[0]?.id,
               min_quantity: Number(plMinQty),
               unit_price: Number(plPrice),
-              discount_percent: 0,
+              discount_percent: Number(plDiscount || 0),
             },
           ],
         }),
       }),
     onSuccess: async () => {
       setPlName('');
+      setPlValidFrom('');
+      setPlValidTo('');
       await queryClient.invalidateQueries({ queryKey: ['products-price-lists'] });
       addToast({ title: 'Price list rule created', variant: 'success' });
     },
@@ -104,6 +159,7 @@ export function ProductsPage() {
           sale_price: Number(salePrice),
           cost_price: Number(costPrice),
           tax_rate_percent: Number(taxRate),
+          track_serial_lot: trackSerialLot,
         }),
       }),
     onSuccess: async () => {
@@ -154,6 +210,26 @@ export function ProductsPage() {
       header: 'Tax %',
       cell: ({ row }) => `${Number(row.original.tax_rate_percent).toFixed(1)}%`,
     },
+    {
+      id: 'edit',
+      header: 'Actions',
+      cell: ({ row }) => (
+        <Button
+          size="sm"
+          variant="ghost"
+          onClick={() => {
+            const p = row.original;
+            setEditProduct(p);
+            setEditName(p.name);
+            setEditSale(String(Number(p.sale_price)));
+            setEditCost(String(Number(p.cost_price)));
+            setEditTax(String(Number(p.tax_rate_percent)));
+          }}
+        >
+          <Pencil className="h-3.5 w-3.5" /> Edit
+        </Button>
+      ),
+    },
   ];
 
   return (
@@ -190,10 +266,50 @@ export function ProductsPage() {
         <Button size="sm" variant={tab === 'pricelists' ? 'primary' : 'ghost'} onClick={() => setTab('pricelists')}>
           <Tag className="h-3.5 w-3.5" /> Price Lists ({priceListsRes?.data.length ?? 0})
         </Button>
+        <Button size="sm" variant={tab === 'categories' ? 'primary' : 'ghost'} onClick={() => setTab('categories')}>
+          <FolderTree className="h-3.5 w-3.5" /> Categories ({catsRes?.data.length ?? 0})
+        </Button>
       </div>
 
       {tab === 'catalog' ? (
         <DataTable data={res?.data || []} columns={columns} searchPlaceholder="Search SKU or name..." />
+      ) : tab === 'categories' ? (
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+          <Card className="p-5 space-y-3">
+            <h2 className="text-sm font-semibold text-slate-900">New Product Category</h2>
+            <div className="space-y-1">
+              <Label htmlFor="cat-code">Code</Label>
+              <Input id="cat-code" value={catCode} onChange={(e) => setCatCode(e.target.value)} placeholder="HW-ELEC" />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="cat-name">Category Name</Label>
+              <Input id="cat-name" value={catName} onChange={(e) => setCatName(e.target.value)} placeholder="Electronics & Hardware" />
+            </div>
+            <Button
+              className="w-full"
+              loading={createCategoryMutation.isPending}
+              disabled={!catCode.trim() || !catName.trim()}
+              onClick={() => createCategoryMutation.mutate()}
+            >
+              Add Category
+            </Button>
+          </Card>
+          <Card className="p-5 lg:col-span-2">
+            <h2 className="mb-3 text-sm font-semibold text-slate-900">Catalog Categories</h2>
+            {(catsRes?.data || []).length === 0 ? (
+              <p className="text-xs text-slate-500">No product categories created yet.</p>
+            ) : (
+              <div className="divide-y divide-slate-100 text-xs">
+                {(catsRes?.data || []).map((c) => (
+                  <div key={c.id} className="flex items-center justify-between py-2">
+                    <span className="font-semibold text-slate-900">{c.name}</span>
+                    <Badge variant="info">{c.code}</Badge>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+        </div>
       ) : (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
           <Card className="p-5 space-y-3">
@@ -215,7 +331,7 @@ export function ProductsPage() {
                 ))}
               </select>
             </div>
-            <div className="grid grid-cols-2 gap-2">
+            <div className="grid grid-cols-3 gap-2">
               <div className="space-y-1">
                 <Label htmlFor="pl-qty">Min Qty</Label>
                 <Input id="pl-qty" type="number" min="1" value={plMinQty} onChange={(e) => setPlMinQty(e.target.value)} />
@@ -223,6 +339,20 @@ export function ProductsPage() {
               <div className="space-y-1">
                 <Label htmlFor="pl-price">Unit Price</Label>
                 <Input id="pl-price" type="number" value={plPrice} onChange={(e) => setPlPrice(e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="pl-disc">Disc %</Label>
+                <Input id="pl-disc" type="number" min="0" max="100" value={plDiscount} onChange={(e) => setPlDiscount(e.target.value)} />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-1">
+                <Label htmlFor="pl-vfrom">Valid From</Label>
+                <Input id="pl-vfrom" type="date" value={plValidFrom} onChange={(e) => setPlValidFrom(e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="pl-vto">Valid To</Label>
+                <Input id="pl-vto" type="date" value={plValidTo} onChange={(e) => setPlValidTo(e.target.value)} />
               </div>
             </div>
             <label className="flex items-center gap-2 text-xs text-slate-700">
@@ -311,9 +441,44 @@ export function ProductsPage() {
                 <Input id="p-tax" type="number" value={taxRate} onChange={(e) => setTaxRate(e.target.value)} />
               </div>
             </div>
+            <label className="flex items-center gap-2 text-xs text-slate-700">
+              <input type="checkbox" checked={trackSerialLot} onChange={(e) => setTrackSerialLot(e.target.checked)} />
+              Track Serial / Lot Numbers
+            </label>
             <div className="flex justify-end gap-2 pt-2">
               <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
               <Button loading={createMutation.isPending} onClick={() => createMutation.mutate()}>Create Product</Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!editProduct} onOpenChange={(o) => !o && setEditProduct(null)}>
+        <DialogContent title={`Edit Product — ${editProduct?.sku ?? ''}`}>
+          <div className="space-y-3">
+            <div className="space-y-1">
+              <Label htmlFor="ep-name">Name</Label>
+              <Input id="ep-name" value={editName} onChange={(e) => setEditName(e.target.value)} />
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <div className="space-y-1">
+                <Label htmlFor="ep-sale">Sale Price</Label>
+                <Input id="ep-sale" type="number" min="0" value={editSale} onChange={(e) => setEditSale(e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="ep-cost">Cost Price</Label>
+                <Input id="ep-cost" type="number" min="0" value={editCost} onChange={(e) => setEditCost(e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="ep-tax">Tax %</Label>
+                <Input id="ep-tax" type="number" min="0" max="100" value={editTax} onChange={(e) => setEditTax(e.target.value)} />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button variant="outline" onClick={() => setEditProduct(null)}>Cancel</Button>
+              <Button loading={updateProductMutation.isPending} disabled={!editName.trim()} onClick={() => updateProductMutation.mutate()}>
+                Save Product
+              </Button>
             </div>
           </div>
         </DialogContent>

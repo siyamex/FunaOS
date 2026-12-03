@@ -29,4 +29,9 @@ class ManufacturingOrder extends Model
     {
         return $this->belongsTo(Product::class);
     }
+
+    public function workCenter(): BelongsTo
+    {
+        return $this->belongsTo(WorkCenter::class, 'work_center_id');
+    }
 }

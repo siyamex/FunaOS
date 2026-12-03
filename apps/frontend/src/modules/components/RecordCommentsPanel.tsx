@@ -57,7 +57,7 @@ export function RecordCommentsPanel({
     onError: (e: Error) => addToast({ title: 'Failed to post note', description: e.message, variant: 'error' }),
   });
 
-  const comments = res?.data ?? [];
+  const comments = Array.isArray(res?.data) ? res.data : [];
 
   return (
     <Card className="p-4">

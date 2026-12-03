@@ -13,6 +13,7 @@ use App\Modules\Accounting\Models\Journal;
 use App\Modules\Accounting\Services\AccountingService;
 use App\Modules\Hr\Models\Attendance;
 use App\Modules\Hr\Models\Employee;
+use App\Modules\Hr\Models\LeaveRequest;
 use App\Modules\Payroll\Models\PayrollRun;
 use App\Modules\Payroll\Models\Payslip;
 use Illuminate\Support\Facades\DB;
@@ -28,11 +29,15 @@ final class PayrollCalculatorService
         private readonly AuditLogService $audit,
     ) {}
 
+    /**
+     * @param  array<string, string|float|int>  $allowancesMap  Keyed by employee UUID or '*' for flat allowance
+     */
     public function generateRun(
         Company $company,
         string $periodStart,
         string $periodEnd,
         ?User $actor = null,
+        array $allowancesMap = [],
     ): PayrollRun {
         $employees = Employee::query()
             ->withoutGlobalScopes()
@@ -53,7 +58,7 @@ final class PayrollCalculatorService
         $pensionPct = Decimal::normalize((string) ($config['pension_percent'] ?? '7'));
         $otMult = Decimal::normalize((string) ($config['overtime_multiplier'] ?? '1.5'));
 
-        return DB::transaction(function () use ($company, $employees, $periodStart, $periodEnd, $taxPct, $pensionPct, $otMult, $actor) {
+        return DB::transaction(function () use ($company, $employees, $periodStart, $periodEnd, $taxPct, $pensionPct, $otMult, $actor, $allowancesMap) {
             $seq = PayrollRun::query()->withoutGlobalScopes()->where('company_id', $company->id)->count() + 1;
             $runNumber = sprintf('PR-%s-%04d', date('Y', strtotime($periodEnd)), $seq);
 
@@ -79,12 +84,28 @@ final class PayrollCalculatorService
                     ->get()
                     ->reduce(fn (string $c, Attendance $a) => Decimal::add($c, (string) $a->overtime_hours), '0.000000');
 
+                $unpaidDays = LeaveRequest::query()
+                    ->withoutGlobalScopes()
+                    ->where('employee_id', $emp->id)
+                    ->where('leave_type', 'unpaid')
+                    ->where('status', 'approved')
+                    ->whereDate('start_date', '<=', $periodEnd)
+                    ->whereDate('end_date', '>=', $periodStart)
+                    ->get()
+                    ->reduce(fn (string $c, LeaveRequest $l) => Decimal::add($c, (string) $l->days_requested), '0.000000');
+
                 $base = Decimal::normalize($emp->base_salary);
                 $hourlyRate = Decimal::div($base, '160');
+                $dailyRate = Decimal::div($base, '22');
+                $unpaidDeduction = Decimal::comp($unpaidDays, '0') > 0
+                    ? Decimal::normalize(Decimal::round(Decimal::mul($unpaidDays, $dailyRate), 2))
+                    : '0.000000';
                 $overtimePay = Decimal::normalize(Decimal::round(Decimal::mul(Decimal::mul($otHours, $hourlyRate), $otMult), 2));
-                $allowances = '0.000000';
+                $rawAllowance = $allowancesMap[$emp->id] ?? ($allowancesMap['*'] ?? '0');
+                $allowances = Decimal::normalize((string) $rawAllowance);
 
-                $gross = Decimal::add(Decimal::add($base, $overtimePay), $allowances);
+                $adjustedBase = Decimal::comp($base, $unpaidDeduction) > 0 ? Decimal::sub($base, $unpaidDeduction) : '0.000000';
+                $gross = Decimal::add(Decimal::add($adjustedBase, $overtimePay), $allowances);
                 $taxDed = Decimal::normalize(Decimal::round(Decimal::div(Decimal::mul($gross, $taxPct), '100'), 2));
                 $pensionDed = Decimal::normalize(Decimal::round(Decimal::div(Decimal::mul($gross, $pensionPct), '100'), 2));
                 $net = Decimal::sub($gross, Decimal::add($taxDed, $pensionDed));
@@ -102,6 +123,8 @@ final class PayrollCalculatorService
                     'calculation_breakdown' => [
                         'overtime_hours' => $otHours,
                         'overtime_multiplier' => $otMult,
+                        'unpaid_leave_days' => $unpaidDays,
+                        'unpaid_deduction' => $unpaidDeduction,
                         'tax_percent' => $taxPct,
                         'pension_percent' => $pensionPct,
                     ],

@@ -26,12 +26,20 @@ class ExpensesController
         private readonly AuditLogService $audit,
     ) {}
 
-    public function index(): JsonResponse
+    public function index(Request $request): JsonResponse
     {
         $this->ensureEnabled();
 
+        $query = ExpenseClaim::query()->orderByDesc('created_at');
+        if ($status = $request->query('status')) {
+            $query->where('status', $status);
+        }
+        if ($category = $request->query('category')) {
+            $query->where('category', $category);
+        }
+
         return response()->json([
-            'data' => ExpenseClaim::query()->orderByDesc('created_at')->get(),
+            'data' => $query->get(),
         ]);
     }
 
@@ -43,6 +51,8 @@ class ExpensesController
             'description' => ['required', 'string', 'max:255'],
             'expense_date' => ['nullable', 'date'],
             'amount' => ['required', 'numeric', 'gt:0'],
+            'project_id' => ['nullable', 'uuid'],
+            'receipt_ref' => ['nullable', 'string', 'max:255'],
         ]);
 
         $company = $this->context->company();
@@ -52,7 +62,9 @@ class ExpensesController
             'claim_number' => sprintf('EXP-%s-%05d', now()->format('Y'), $seq),
             'user_id' => $request->user()->id,
             'category' => $data['category'],
+            'project_id' => $data['project_id'] ?? null,
             'description' => $data['description'],
+            'receipt_ref' => $data['receipt_ref'] ?? null,
             'expense_date' => $data['expense_date'] ?? now()->toDateString(),
             'amount' => Decimal::normalize((string) $data['amount']),
             'currency_code' => $company->currency_code,

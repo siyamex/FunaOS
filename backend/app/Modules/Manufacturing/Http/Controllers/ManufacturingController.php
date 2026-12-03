@@ -54,7 +54,7 @@ class ManufacturingController
             });
 
         $orders = ManufacturingOrder::query()
-            ->with(['product:id,sku,name', 'bom.lines.component:id,sku,name,uom,product_type,cost_price'])
+            ->with(['product:id,sku,name', 'bom.lines.component:id,sku,name,uom,product_type,cost_price', 'workCenter:id,code,name,cost_per_hour'])
             ->orderByDesc('created_at')
             ->get()
             ->map(function (ManufacturingOrder $mo) {
@@ -134,6 +134,7 @@ class ManufacturingController
         $this->ensureEnabled();
         $data = $request->validate([
             'bom_id' => ['required', 'uuid'],
+            'work_center_id' => ['nullable', 'uuid'],
             'quantity_to_produce' => ['required', 'numeric', 'gt:0'],
         ]);
 
@@ -147,6 +148,7 @@ class ManufacturingController
             'bom_id' => $bom->id,
             'product_id' => $bom->product_id,
             'warehouse_id' => $warehouse->id,
+            'work_center_id' => $data['work_center_id'] ?? null,
             'quantity_to_produce' => Decimal::normalize((string) $data['quantity_to_produce']),
             'status' => 'planned',
         ]);
@@ -156,7 +158,7 @@ class ManufacturingController
             'quantity_to_produce' => $mo->quantity_to_produce,
         ]);
 
-        return response()->json(['data' => $mo->load('product', 'bom')], 201);
+        return response()->json(['data' => $mo->load('product', 'bom', 'workCenter')], 201);
     }
 
     public function exportOrdersCsv(): StreamedResponse

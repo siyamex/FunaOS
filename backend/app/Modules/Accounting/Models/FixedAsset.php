@@ -22,12 +22,15 @@ class FixedAsset extends Model
         'useful_life_months',
         'accumulated_depreciation',
         'status',
+        'disposed_at',
+        'disposal_amount',
     ];
 
     protected function casts(): array
     {
         return [
             'acquisition_date' => 'date',
+            'disposed_at' => 'date',
             'useful_life_months' => 'integer',
         ];
     }

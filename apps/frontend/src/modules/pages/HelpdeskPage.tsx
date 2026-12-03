@@ -20,8 +20,16 @@ interface TicketRow {
   sla_due_at: string;
   sla_breached?: boolean;
   csat_rating: number | null;
+  assigned_to_user_id?: string | null;
+  assignee?: { id: string; name: string } | null;
   comments: Array<{ id: string; body: string; is_internal: boolean; created_at: string }>;
 }
+
+const CANNED_REPLIES = [
+  'We have received your request and assigned an engineer to investigate.',
+  'Could you share recent reproduction steps or relevant screenshots?',
+  'A fix has been deployed to production — please verify on your end.',
+];
 
 interface SlaSummary {
   total_tickets: number;
@@ -44,6 +52,7 @@ export function HelpdeskPage() {
   const [activeTicket, setActiveTicket] = useState<TicketRow | null>(null);
   const [commentBody, setCommentBody] = useState('');
   const [isInternal, setIsInternal] = useState(false);
+  const [assigneeId, setAssigneeId] = useState('');
 
   const { data: res } = useQuery({
     queryKey: ['helpdesk-tickets'],
@@ -83,7 +92,23 @@ export function HelpdeskPage() {
   const stageMutation = useMutation({
     mutationFn: ({ id, stage, csat }: { id: string; stage: string; csat?: number }) =>
       apiRequest(`/helpdesk/tickets/${id}/stage`, { method: 'POST', body: JSON.stringify({ stage, csat_rating: csat }) }),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['helpdesk-tickets'] }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['helpdesk-tickets'] });
+      await queryClient.invalidateQueries({ queryKey: ['helpdesk-sla'] });
+    },
+  });
+
+  const assignMutation = useMutation({
+    mutationFn: ({ id, userId }: { id: string; userId: string | null }) =>
+      apiRequest(`/helpdesk/tickets/${id}/assign`, {
+        method: 'PATCH',
+        body: JSON.stringify({ assigned_to_user_id: userId }),
+      }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['helpdesk-tickets'] });
+      addToast({ title: 'Ticket assignee updated', variant: 'success' });
+    },
+    onError: (e: Error) => addToast({ title: 'Assignment failed', description: e.message, variant: 'error' }),
   });
 
   const commentMutation = useMutation({
@@ -164,17 +189,33 @@ export function HelpdeskPage() {
         {(res?.data || []).map((t) => (
           <Card key={t.id} className="p-4 flex flex-wrap items-center justify-between gap-3 text-xs">
             <div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-2">
                 <span className="font-mono font-bold text-slate-900">{t.ticket_number}</span>
                 <Badge variant={t.priority === 'urgent' || t.priority === 'high' ? 'danger' : 'info'}>{t.priority}</Badge>
                 <Badge variant={t.stage === 'resolved' ? 'success' : 'neutral'}>{t.stage}</Badge>
                 {t.sla_breached && <Badge variant="danger">SLA Breached</Badge>}
+                {t.assignee && <Badge variant="info">Agent: {t.assignee.name}</Badge>}
                 {t.csat_rating && <Badge variant="success">CSAT {t.csat_rating}/5</Badge>}
               </div>
               <p className="mt-1 font-medium text-slate-800">{t.subject}</p>
             </div>
-            <div className="flex items-center gap-2">
-              <Button size="sm" variant="outline" onClick={() => setActiveTicket(t)}>
+            <div className="flex flex-wrap items-center gap-2">
+              {(t.stage === 'resolved' || t.stage === 'closed') && !t.csat_rating && (
+                <div className="flex items-center gap-1 rounded border border-slate-200 px-2 py-0.5">
+                  <span className="text-[11px] text-slate-500">CSAT:</span>
+                  {[1, 2, 3, 4, 5].map((rating) => (
+                    <button
+                      key={rating}
+                      type="button"
+                      onClick={() => stageMutation.mutate({ id: t.id, stage: t.stage, csat: rating })}
+                      className="rounded px-1 text-[11px] font-semibold text-indigo-700 hover:bg-indigo-50"
+                    >
+                      {rating}
+                    </button>
+                  ))}
+                </div>
+              )}
+              <Button size="sm" variant="outline" onClick={() => { setActiveTicket(t); setAssigneeId(t.assigned_to_user_id || ''); }}>
                 <MessageSquare className="h-3.5 w-3.5" /> {t.comments?.length || 0}
               </Button>
               <Button
@@ -239,6 +280,24 @@ export function HelpdeskPage() {
           {liveActive && (
             <div className="space-y-3 text-xs">
               <p className="rounded-lg bg-slate-50 p-3 text-slate-700">{liveActive.description}</p>
+              <div className="flex items-center gap-2 rounded-lg border border-slate-200 p-2">
+                <Label htmlFor="tkt-assign" className="shrink-0">Assign Agent User ID</Label>
+                <Input
+                  id="tkt-assign"
+                  value={assigneeId}
+                  onChange={(e) => setAssigneeId(e.target.value)}
+                  placeholder="User UUID (blank to unassign)"
+                  className="h-7 text-xs"
+                />
+                <Button
+                  size="sm"
+                  variant="outline"
+                  loading={assignMutation.isPending}
+                  onClick={() => assignMutation.mutate({ id: liveActive.id, userId: assigneeId.trim() || null })}
+                >
+                  Assign
+                </Button>
+              </div>
               <div className="max-h-44 space-y-2 overflow-y-auto">
                 {(liveActive.comments || []).map((c) => (
                   <div key={c.id} className={`rounded-lg border p-2.5 ${c.is_internal ? 'border-amber-200 bg-amber-50/50' : 'border-slate-200 bg-white'}`}>
@@ -248,6 +307,19 @@ export function HelpdeskPage() {
                 ))}
               </div>
               <div className="space-y-2 border-t border-slate-100 pt-2">
+                <div className="flex items-center gap-2">
+                  <select
+                    aria-label="Canned Reply Snippet"
+                    value=""
+                    onChange={(e) => { if (e.target.value) setCommentBody(e.target.value); }}
+                    className="h-8 w-full rounded-lg border border-slate-200 bg-white px-2 text-xs text-slate-600"
+                  >
+                    <option value="">Insert canned reply snippet...</option>
+                    {CANNED_REPLIES.map((snippet, idx) => (
+                      <option key={idx} value={snippet}>{snippet.slice(0, 64)}...</option>
+                    ))}
+                  </select>
+                </div>
                 <Input value={commentBody} onChange={(e) => setCommentBody(e.target.value)} placeholder="Write a reply or internal note..." />
                 <div className="flex items-center justify-between">
                   <label className="flex items-center gap-1.5">

@@ -31,6 +31,7 @@ class Contact extends Model
         'credit_limit',
         'tags',
         'notes',
+        'addresses',
     ];
 
     protected function casts(): array
@@ -40,6 +41,7 @@ class Contact extends Model
             'is_supplier' => 'boolean',
             'payment_terms_days' => 'integer',
             'tags' => 'array',
+            'addresses' => 'array',
         ];
     }
 }

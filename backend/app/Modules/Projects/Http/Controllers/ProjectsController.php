@@ -137,6 +137,7 @@ class ProjectsController
             'title' => ['required', 'string', 'max:255'],
             'priority' => ['sometimes', 'in:low,medium,high,urgent'],
             'estimated_hours' => ['nullable', 'numeric', 'min:0'],
+            'due_date' => ['nullable', 'date'],
         ]);
 
         $task = ProjectTask::query()->create([
@@ -144,6 +145,7 @@ class ProjectsController
             'title' => $data['title'],
             'priority' => $data['priority'] ?? 'medium',
             'estimated_hours' => $data['estimated_hours'] ?? 0,
+            'due_date' => $data['due_date'] ?? null,
             'stage' => 'todo',
             'assignee_user_id' => $request->user()->id,
         ]);
@@ -198,10 +200,12 @@ class ProjectsController
         ]);
 
         $contact = Contact::query()->findOrFail($data['contact_id']);
-        $billable = $project->timesheets->filter(fn (ProjectTimesheet $t) => (bool) $t->is_billable && Decimal::comp((string) $t->hours, '0') > 0);
+        $billable = $project->timesheets->filter(
+            fn (ProjectTimesheet $t) => (bool) $t->is_billable && empty($t->invoice_id) && Decimal::comp((string) $t->hours, '0') > 0,
+        );
 
         if ($billable->isEmpty()) {
-            throw new DomainException('No billable timesheet hours logged for this project.', 'NO_BILLABLE_HOURS', 422);
+            throw new DomainException('No unbilled billable timesheet hours remain for this project.', 'NO_BILLABLE_HOURS', 422);
         }
 
         $taxPct = (string) ($data['tax_rate_percent'] ?? '0');
@@ -226,6 +230,10 @@ class ProjectsController
             actor: $request->user(),
             postImmediately: (bool) ($data['post_immediately'] ?? false),
         );
+
+        ProjectTimesheet::query()
+            ->whereIn('id', $billable->pluck('id')->all())
+            ->update(['invoice_id' => $invoice->id]);
 
         return response()->json(['data' => $invoice], 201);
     }

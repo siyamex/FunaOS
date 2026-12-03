@@ -41,13 +41,21 @@ class PayrollController
         $data = $request->validate([
             'period_start' => ['required', 'date'],
             'period_end' => ['required', 'date', 'after_or_equal:period_start'],
+            'default_allowance' => ['nullable', 'numeric', 'min:0'],
+            'allowances' => ['nullable', 'array'],
         ]);
+
+        $allowancesMap = $data['allowances'] ?? [];
+        if (isset($data['default_allowance'])) {
+            $allowancesMap['*'] = $data['default_allowance'];
+        }
 
         $run = $this->payroll->generateRun(
             company: $this->context->company(),
             periodStart: $data['period_start'],
             periodEnd: $data['period_end'],
             actor: $request->user(),
+            allowancesMap: $allowancesMap,
         );
 
         return response()->json(['data' => $run], 201);

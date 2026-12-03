@@ -11,7 +11,7 @@ class ChannelMessage extends Model
 {
     use HasUuids;
 
-    protected $fillable = ['channel_id', 'user_id', 'body'];
+    protected $fillable = ['channel_id', 'user_id', 'parent_message_id', 'body'];
 
     public function author(): BelongsTo
     {

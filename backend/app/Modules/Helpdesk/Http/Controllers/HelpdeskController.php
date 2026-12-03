@@ -198,6 +198,18 @@ class HelpdeskController
         return response()->json(['data' => $comment], 201);
     }
 
+    public function assignTicket(Request $request, string $id): JsonResponse
+    {
+        $this->ensureEnabled();
+        $ticket = HelpdeskTicket::query()->findOrFail($id);
+        $data = $request->validate(['assigned_user_id' => ['required', 'uuid']]);
+
+        $ticket->update(['assigned_user_id' => $data['assigned_user_id']]);
+        $this->audit->record('helpdesk.ticket.assigned', 'helpdesk_ticket', $ticket->id, null, ['assigned_user_id' => $data['assigned_user_id']]);
+
+        return response()->json(['data' => $ticket->fresh()->load('comments')]);
+    }
+
     public function escalateToProject(Request $request, string $id): JsonResponse
     {
         $this->ensureEnabled();

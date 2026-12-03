@@ -85,7 +85,7 @@ final class InvoiceService
                 'purchase_order_id' => $purchaseOrderId,
                 'status' => 'draft',
                 'issue_date' => $issueDate ?? now()->toDateString(),
-                'due_date' => $dueDate ?? now()->addDays(30)->toDateString(),
+                'due_date' => $dueDate ?? now()->addDays(max(0, (int) ($contact->payment_terms_days ?: 30)))->toDateString(),
                 'currency_code' => $company->currency_code,
                 'subtotal' => $subtotal,
                 'tax_total' => $taxTotal,
@@ -201,6 +201,19 @@ final class InvoiceService
             actor: $actor,
             postImmediately: $postImmediately,
         );
+
+        // Reconcile source open AR/AP balance when the credit/debit note is immediately posted
+        if ($postImmediately && Decimal::comp((string) $source->amount_due, '0') > 0) {
+            $credited = Decimal::comp((string) $source->amount_due, (string) $note->grand_total) <= 0
+                ? (string) $source->amount_due
+                : (string) $note->grand_total;
+            $remainingDue = Decimal::sub((string) $source->amount_due, $credited);
+            $source->update([
+                'amount_paid' => Decimal::add((string) $source->amount_paid, $credited),
+                'amount_due' => $remainingDue,
+                'status' => Decimal::comp($remainingDue, '0') === 0 ? 'paid' : 'partial',
+            ]);
+        }
 
         $this->audit->record(
             event: 'invoicing.credit_note.created',

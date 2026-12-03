@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
-import { Download, FileText, Plus } from 'lucide-react';
+import { Download, FileText, Pencil, Plus } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -51,6 +51,16 @@ export function ContactsPage() {
   const [isSupplier, setIsSupplier] = useState(false);
   const [roleFilter, setRoleFilter] = useState('');
   const [statementContactId, setStatementContactId] = useState<string | null>(null);
+  const [editContact, setEditContact] = useState<ContactRow | null>(null);
+  const [editType, setEditType] = useState<'company' | 'individual'>('company');
+  const [editName, setEditName] = useState('');
+  const [editEmail, setEditEmail] = useState('');
+  const [editPhone, setEditPhone] = useState('');
+  const [editTerms, setEditTerms] = useState('30');
+  const [editCredit, setEditCredit] = useState('0');
+  const [editAddress, setEditAddress] = useState('');
+  const [editCity, setEditCity] = useState('');
+  const [editTaxId, setEditTaxId] = useState('');
 
   const { data: res } = useQuery({
     queryKey: ['contacts', roleFilter],
@@ -98,6 +108,30 @@ export function ContactsPage() {
     onError: (e: Error) => addToast({ title: 'Error', description: e.message, variant: 'error' }),
   });
 
+  const updateMutation = useMutation({
+    mutationFn: () =>
+      apiRequest(`/contacts/${editContact!.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          type: editType,
+          name: editName,
+          email: editEmail || null,
+          phone: editPhone || null,
+          tax_id: editTaxId || null,
+          address_line1: editAddress || null,
+          city: editCity || null,
+          payment_terms_days: Number(editTerms || 30),
+          credit_limit: Number(editCredit || 0),
+        }),
+      }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['contacts'] });
+      setEditContact(null);
+      addToast({ title: 'Contact updated', variant: 'success' });
+    },
+    onError: (e: Error) => addToast({ title: 'Update failed', description: e.message, variant: 'error' }),
+  });
+
   const columns: ColumnDef<ContactRow>[] = [
     {
       accessorKey: 'name',
@@ -129,9 +163,30 @@ export function ContactsPage() {
       id: 'actions',
       header: '360 Ledger',
       cell: ({ row }) => (
-        <Button size="sm" variant="outline" onClick={() => setStatementContactId(row.original.id)}>
-          <FileText className="h-3.5 w-3.5" /> Statement
-        </Button>
+        <div className="flex items-center gap-1.5">
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              const c = row.original;
+              setEditContact(c);
+              setEditType((c.type as 'company' | 'individual') || 'company');
+              setEditName(c.name);
+              setEditEmail(c.email || '');
+              setEditPhone(c.phone || '');
+              setEditTerms(String(c.payment_terms_days ?? 30));
+              setEditCredit(String(Number(c.credit_limit || 0)));
+              setEditAddress('');
+              setEditCity('');
+              setEditTaxId('');
+            }}
+          >
+            <Pencil className="h-3.5 w-3.5" /> Edit
+          </Button>
+          <Button size="sm" variant="outline" onClick={() => setStatementContactId(row.original.id)}>
+            <FileText className="h-3.5 w-3.5" /> Statement
+          </Button>
+        </div>
       ),
     },
   ];
@@ -197,6 +252,69 @@ export function ContactsPage() {
             <div className="flex justify-end gap-2 pt-2">
               <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
               <Button loading={createMutation.isPending} onClick={() => createMutation.mutate()}>Save Contact</Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!editContact} onOpenChange={(o) => !o && setEditContact(null)}>
+        <DialogContent title={`Edit Partner — ${editContact?.name ?? ''}`}>
+          <div className="space-y-3 text-xs">
+            <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-1">
+                <Label htmlFor="ect-type">Entity Type</Label>
+                <select
+                  id="ect-type"
+                  value={editType}
+                  onChange={(e) => setEditType(e.target.value as 'company' | 'individual')}
+                  className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-sm"
+                >
+                  <option value="company">Company</option>
+                  <option value="individual">Individual</option>
+                </select>
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="ect-terms">Payment Terms (Days)</Label>
+                <Input id="ect-terms" type="number" min="0" value={editTerms} onChange={(e) => setEditTerms(e.target.value)} />
+              </div>
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="ect-name">Name</Label>
+              <Input id="ect-name" value={editName} onChange={(e) => setEditName(e.target.value)} />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-1">
+                <Label htmlFor="ect-email">Email</Label>
+                <Input id="ect-email" type="email" value={editEmail} onChange={(e) => setEditEmail(e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="ect-phone">Phone</Label>
+                <Input id="ect-phone" value={editPhone} onChange={(e) => setEditPhone(e.target.value)} />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-1">
+                <Label htmlFor="ect-tax">Tax / VAT ID</Label>
+                <Input id="ect-tax" value={editTaxId} onChange={(e) => setEditTaxId(e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="ect-credit">Credit Limit</Label>
+                <Input id="ect-credit" type="number" min="0" value={editCredit} onChange={(e) => setEditCredit(e.target.value)} />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-1">
+                <Label htmlFor="ect-addr">Street Address</Label>
+                <Input id="ect-addr" value={editAddress} onChange={(e) => setEditAddress(e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="ect-city">City</Label>
+                <Input id="ect-city" value={editCity} onChange={(e) => setEditCity(e.target.value)} />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button variant="outline" onClick={() => setEditContact(null)}>Cancel</Button>
+              <Button loading={updateMutation.isPending} disabled={!editName.trim()} onClick={() => updateMutation.mutate()}>Update Partner</Button>
             </div>
           </div>
         </DialogContent>

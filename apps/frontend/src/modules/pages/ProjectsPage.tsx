@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Clock, Download, Plus } from 'lucide-react';
+import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Dialog, DialogContent } from '@/components/ui/Dialog';
 import { Input, Label } from '@/components/ui/Input';
+import { RecordCommentsPanel } from '@/modules/components/RecordCommentsPanel';
 import { apiDownload, apiRequest } from '@/lib/api';
 import { useAppStore } from '@/store/useAppStore';
 
@@ -17,7 +19,15 @@ interface ProjectRow {
   logged_hours: string;
   billable_value: string;
   budget_remaining: string;
-  tasks: Array<{ id: string; title: string; stage: string; priority: string }>;
+  tasks: Array<{ id: string; title: string; stage: string; priority: string; due_date?: string | null }>;
+  timesheets?: Array<{
+    id: string;
+    work_date?: string;
+    hours: string;
+    description: string;
+    billable: boolean;
+    invoice_id?: string | null;
+  }>;
 }
 
 export function ProjectsPage() {
@@ -30,6 +40,7 @@ export function ProjectsPage() {
 
   const [selectedProject, setSelectedProject] = useState<ProjectRow | null>(null);
   const [taskTitle, setTaskTitle] = useState('');
+  const [taskDueDate, setTaskDueDate] = useState('');
   const [hours, setHours] = useState('2');
   const [timeDesc, setTimeDesc] = useState('Implementation work');
   const [invoiceCustomerId, setInvoiceCustomerId] = useState('');
@@ -64,11 +75,16 @@ export function ProjectsPage() {
     mutationFn: () =>
       apiRequest(`/projects/${selectedProject?.id}/tasks`, {
         method: 'POST',
-        body: JSON.stringify({ title: taskTitle, priority: 'medium' }),
+        body: JSON.stringify({
+          title: taskTitle,
+          priority: 'medium',
+          ...(taskDueDate ? { due_date: taskDueDate } : {}),
+        }),
       }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['projects'] });
       setTaskTitle('');
+      setTaskDueDate('');
       addToast({ title: 'Task added', variant: 'success' });
     },
   });
@@ -98,6 +114,7 @@ export function ProjectsPage() {
         body: JSON.stringify({ contact_id: invoiceCustomerId || customers[0]?.id }),
       }),
     onSuccess: async (resp) => {
+      await queryClient.invalidateQueries({ queryKey: ['projects'] });
       await queryClient.invalidateQueries({ queryKey: ['invoices'] });
       addToast({ title: `Draft invoice ${resp.data.invoice_number} created`, variant: 'success' });
     },
@@ -210,6 +227,7 @@ export function ProjectsPage() {
             <div className="space-y-4 text-xs">
               <div className="flex gap-2">
                 <Input value={taskTitle} onChange={(e) => setTaskTitle(e.target.value)} placeholder="New task title..." />
+                <Input type="date" aria-label="Task due date" className="w-36" value={taskDueDate} onChange={(e) => setTaskDueDate(e.target.value)} />
                 <Button size="sm" disabled={!taskTitle.trim()} onClick={() => addTaskMutation.mutate()}>Add Task</Button>
               </div>
 
@@ -218,8 +236,11 @@ export function ProjectsPage() {
                   <p className="py-3 text-center text-slate-400">No tasks yet.</p>
                 ) : (
                   liveSelected.tasks.map((t) => (
-                    <div key={t.id} className="flex items-center justify-between py-2">
-                      <span className="font-medium text-slate-800">{t.title}</span>
+                    <div key={t.id} className="flex items-center justify-between gap-2 py-2">
+                      <div className="flex items-center gap-2">
+                        <span className="font-medium text-slate-800">{t.title}</span>
+                        {t.due_date && <Badge variant="neutral">Due {t.due_date}</Badge>}
+                      </div>
                       <select
                         value={t.stage}
                         onChange={(e) => moveTaskMutation.mutate({ taskId: t.id, stage: e.target.value })}
@@ -271,7 +292,21 @@ export function ProjectsPage() {
                     Invoice Hours
                   </Button>
                 </div>
+                {(liveSelected.timesheets || []).length > 0 && (
+                  <div className="max-h-28 divide-y divide-slate-100 overflow-y-auto rounded border border-slate-100 px-2">
+                    {(liveSelected.timesheets || []).slice(0, 8).map((ts) => (
+                      <div key={ts.id} className="flex items-center justify-between py-1.5 text-[11px]">
+                        <span className="text-slate-700">{ts.description} ({Number(ts.hours)}h)</span>
+                        <Badge variant={ts.invoice_id ? 'success' : 'warning'}>
+                          {ts.invoice_id ? 'Invoiced' : 'Unbilled'}
+                        </Badge>
+                      </div>
+                    ))}
+                  </div>
+                )}
               </div>
+
+              <RecordCommentsPanel entityType="project" entityId={liveSelected.id} title="Project Notes" />
             </div>
           )}
         </DialogContent>

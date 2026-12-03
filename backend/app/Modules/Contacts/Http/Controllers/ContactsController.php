@@ -85,11 +85,14 @@ class ContactsController
             'email' => ['nullable', 'email', 'max:255'],
             'phone' => ['nullable', 'string', 'max:64'],
             'tax_id' => ['nullable', 'string', 'max:64'],
+            'address_line1' => ['nullable', 'string', 'max:255'],
             'city' => ['nullable', 'string', 'max:120'],
             'country_code' => ['nullable', 'string', 'size:2'],
             'currency_code' => ['nullable', 'string', 'size:3'],
             'payment_terms_days' => ['integer', 'min:0', 'max:365'],
             'credit_limit' => ['nullable', 'numeric', 'min:0'],
+            'notes' => ['nullable', 'string', 'max:1000'],
+            'addresses' => ['nullable', 'array'],
         ]);
 
         // Duplicate email warning/block inside active company
@@ -115,13 +118,21 @@ class ContactsController
         $contact = Contact::query()->findOrFail($id);
 
         $data = $request->validate([
+            'type' => ['sometimes', 'in:company,individual'],
             'name' => ['sometimes', 'string', 'max:255'],
             'email' => ['nullable', 'email'],
             'phone' => ['nullable', 'string', 'max:64'],
+            'tax_id' => ['nullable', 'string', 'max:64'],
+            'address_line1' => ['nullable', 'string', 'max:255'],
+            'city' => ['nullable', 'string', 'max:120'],
+            'country_code' => ['nullable', 'string', 'size:2'],
+            'currency_code' => ['nullable', 'string', 'size:3'],
             'is_customer' => ['sometimes', 'boolean'],
             'is_supplier' => ['sometimes', 'boolean'],
-            'payment_terms_days' => ['sometimes', 'integer', 'min:0'],
+            'payment_terms_days' => ['sometimes', 'integer', 'min:0', 'max:365'],
             'credit_limit' => ['sometimes', 'numeric', 'min:0'],
+            'notes' => ['nullable', 'string', 'max:1000'],
+            'addresses' => ['nullable', 'array'],
         ]);
 
         if (isset($data['credit_limit'])) {

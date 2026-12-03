@@ -11,7 +11,7 @@ class ExpenseClaim extends Model
 {
     use BelongsToCompany, BelongsToTenant, HasUuids;
 
-    protected $fillable = ['tenant_id', 'company_id', 'claim_number', 'user_id', 'category', 'description', 'expense_date', 'amount', 'currency_code', 'status', 'journal_entry_id', 'approved_by'];
+    protected $fillable = ['tenant_id', 'company_id', 'claim_number', 'user_id', 'category', 'project_id', 'description', 'receipt_ref', 'expense_date', 'amount', 'currency_code', 'status', 'journal_entry_id', 'approved_by'];
 
     protected function casts(): array
     {

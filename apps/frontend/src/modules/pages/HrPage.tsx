@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Briefcase, Check, Clock, Download, Plus, Users, XCircle } from 'lucide-react';
+import { Briefcase, Check, Clock, Download, Pencil, Plus, Users, XCircle } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -10,6 +10,13 @@ import { apiDownload, apiRequest } from '@/lib/api';
 import { useAppStore } from '@/store/useAppStore';
 
 interface HrOverview {
+  departments?: Array<{
+    id: string;
+    code?: string;
+    name: string;
+    employees_count?: number;
+    manager?: { id: string; full_name: string } | null;
+  }>;
   employees: Array<{
     id: string;
     employee_code: string;
@@ -20,6 +27,11 @@ interface HrOverview {
     base_salary: string;
     currency_code: string;
     annual_leave_balance_days: string;
+    department_id?: string | null;
+    manager_id?: string | null;
+    contract_end_date?: string | null;
+    department?: { id: string; name: string } | null;
+    manager?: { id: string; full_name: string } | null;
   }>;
   attendances: Array<{
     id: string;
@@ -63,8 +75,19 @@ export function HrPage() {
   const [otHours, setOtHours] = useState('2');
 
   const [leaveEmpId, setLeaveEmpId] = useState('');
+  const [leaveType, setLeaveType] = useState<'annual' | 'sick' | 'unpaid' | 'parental'>('annual');
+  const [leaveStartDate, setLeaveStartDate] = useState(new Date().toISOString().slice(0, 10));
+  const [leaveEndDate, setLeaveEndDate] = useState(new Date().toISOString().slice(0, 10));
   const [leaveDays, setLeaveDays] = useState('2');
   const [leaveReason, setLeaveReason] = useState('Annual vacation');
+
+  const [editingEmp, setEditingEmp] = useState<HrOverview['employees'][number] | null>(null);
+  const [editJobTitle, setEditJobTitle] = useState('');
+  const [editSalary, setEditSalary] = useState('');
+  const [editDepartmentId, setEditDepartmentId] = useState('');
+  const [editManagerId, setEditManagerId] = useState('');
+  const [editContractEnd, setEditContractEnd] = useState('');
+  const [editStatus, setEditStatus] = useState('active');
 
   const [jobTitleInput, setJobTitleInput] = useState('');
   const [appName, setAppName] = useState('');
@@ -120,14 +143,13 @@ export function HrPage() {
 
   const reqLeaveMutation = useMutation({
     mutationFn: () => {
-      const today = new Date().toISOString().slice(0, 10);
       return apiRequest('/hr/leave', {
         method: 'POST',
         body: JSON.stringify({
           employee_id: leaveEmpId || d?.employees[0]?.id,
-          leave_type: 'annual',
-          start_date: today,
-          end_date: today,
+          leave_type: leaveType,
+          start_date: leaveStartDate,
+          end_date: leaveEndDate,
           days_requested: Number(leaveDays),
           reason: leaveReason,
         }),
@@ -138,6 +160,40 @@ export function HrPage() {
       addToast({ title: 'Leave request submitted', variant: 'success' });
     },
     onError: (e: Error) => addToast({ title: 'Error', description: e.message, variant: 'error' }),
+  });
+
+  const updateEmpMutation = useMutation({
+    mutationFn: () =>
+      apiRequest(`/hr/employees/${editingEmp?.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          job_title: editJobTitle,
+          base_salary: Number(editSalary),
+          department_id: editDepartmentId || null,
+          manager_id: editManagerId || null,
+          contract_end_date: editContractEnd || null,
+          status: editStatus,
+        }),
+      }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['hr-overview'] });
+      setEditingEmp(null);
+      addToast({ title: 'Employee profile updated', variant: 'success' });
+    },
+    onError: (e: Error) => addToast({ title: 'Update failed', description: e.message, variant: 'error' }),
+  });
+
+  const stageApplicantMutation = useMutation({
+    mutationFn: ({ applicantId, stage }: { applicantId: string; stage: string }) =>
+      apiRequest(`/hr/applicants/${applicantId}/stage`, {
+        method: 'PATCH',
+        body: JSON.stringify({ stage }),
+      }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['hr-overview'] });
+      addToast({ title: 'Applicant stage updated', variant: 'success' });
+    },
+    onError: (e: Error) => addToast({ title: 'Stage update failed', description: e.message, variant: 'error' }),
   });
 
   const approveLeaveMutation = useMutation({
@@ -239,26 +295,64 @@ export function HrPage() {
       </div>
 
       {tab === 'directory' && (
-        <Card className="p-5">
-          <div className="divide-y divide-slate-100 text-xs">
-            {(d?.employees || []).length === 0 ? (
-              <p className="py-4 text-slate-500">No employees onboarded yet.</p>
-            ) : (
-              (d?.employees || []).map((emp) => (
-                <div key={emp.id} className="flex items-center justify-between py-2.5">
-                  <div>
-                    <p className="font-semibold text-slate-900">{emp.full_name} <span className="font-mono text-slate-400">({emp.employee_code})</span></p>
-                    <p className="text-slate-500">{emp.job_title} · Leave Bal: {Number(emp.annual_leave_balance_days)}d</p>
+        <div className="space-y-4">
+          {(d?.departments || []).length > 0 && (
+            <Card className="p-4">
+              <h2 className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Org Structure &amp; Departments</h2>
+              <div className="flex flex-wrap gap-2 text-xs">
+                {(d?.departments || []).map((dept) => (
+                  <div key={dept.id} className="rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5">
+                    <span className="font-semibold text-slate-800">{dept.name}</span>
+                    {dept.manager && <span className="text-slate-500"> · Mgr: {dept.manager.full_name}</span>}
+                    {typeof dept.employees_count === 'number' && <span className="ml-1 text-slate-400">({dept.employees_count})</span>}
                   </div>
-                  <div className="text-right">
-                    <Badge variant="success">{emp.status}</Badge>
-                    <p className="mt-1 font-mono text-slate-700">{emp.currency_code} {Number(emp.base_salary).toFixed(2)}</p>
+                ))}
+              </div>
+            </Card>
+          )}
+          <Card className="p-5">
+            <div className="divide-y divide-slate-100 text-xs">
+              {(d?.employees || []).length === 0 ? (
+                <p className="py-4 text-slate-500">No employees onboarded yet.</p>
+              ) : (
+                (d?.employees || []).map((emp) => (
+                  <div key={emp.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
+                    <div>
+                      <p className="font-semibold text-slate-900">{emp.full_name} <span className="font-mono text-slate-400">({emp.employee_code})</span></p>
+                      <p className="text-slate-500">
+                        {emp.job_title}
+                        {emp.department ? ` · ${emp.department.name}` : ''}
+                        {emp.manager ? ` · Reports to ${emp.manager.full_name}` : ''}
+                        {` · Leave Bal: ${Number(emp.annual_leave_balance_days)}d`}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-3 text-right">
+                      <div>
+                        <Badge variant="success">{emp.status}</Badge>
+                        <p className="mt-1 font-mono text-slate-700">{emp.currency_code} {Number(emp.base_salary).toFixed(2)}</p>
+                      </div>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        onClick={() => {
+                          setEditingEmp(emp);
+                          setEditJobTitle(emp.job_title);
+                          setEditSalary(String(Number(emp.base_salary)));
+                          setEditDepartmentId(emp.department_id || '');
+                          setEditManagerId(emp.manager_id || '');
+                          setEditContractEnd(emp.contract_end_date || '');
+                          setEditStatus(emp.status);
+                        }}
+                      >
+                        <Pencil className="h-3.5 w-3.5" /> Edit
+                      </Button>
+                    </div>
                   </div>
-                </div>
-              ))
-            )}
-          </div>
-        </Card>
+                ))
+              )}
+            </div>
+          </Card>
+        </div>
       )}
 
       {tab === 'attendance' && (
@@ -358,9 +452,35 @@ export function HrPage() {
                 ))}
               </select>
             </div>
-            <div className="space-y-1">
-              <Label htmlFor="lv-days">Days</Label>
-              <Input id="lv-days" type="number" value={leaveDays} onChange={(e) => setLeaveDays(e.target.value)} />
+            <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-1">
+                <Label htmlFor="lv-type">Leave Type</Label>
+                <select
+                  id="lv-type"
+                  value={leaveType}
+                  onChange={(e) => setLeaveType(e.target.value as typeof leaveType)}
+                  className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-sm"
+                >
+                  <option value="annual">Annual Leave</option>
+                  <option value="sick">Sick Leave</option>
+                  <option value="unpaid">Unpaid Leave</option>
+                  <option value="parental">Parental Leave</option>
+                </select>
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="lv-days">Days</Label>
+                <Input id="lv-days" type="number" value={leaveDays} onChange={(e) => setLeaveDays(e.target.value)} />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-1">
+                <Label htmlFor="lv-start">Start Date</Label>
+                <Input id="lv-start" type="date" value={leaveStartDate} onChange={(e) => setLeaveStartDate(e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="lv-end">End Date</Label>
+                <Input id="lv-end" type="date" value={leaveEndDate} onChange={(e) => setLeaveEndDate(e.target.value)} />
+              </div>
             </div>
             <div className="space-y-1">
               <Label htmlFor="lv-rsn">Reason</Label>
@@ -399,14 +519,28 @@ export function HrPage() {
                           {a.stage === 'hired' ? (
                             <Badge variant="success">Hired</Badge>
                           ) : (
-                            <Button
-                              size="sm"
-                              variant="outline"
-                              loading={hireMutation.isPending}
-                              onClick={() => hireMutation.mutate(a.id)}
-                            >
-                              Hire &amp; Onboard
-                            </Button>
+                            <div className="flex items-center gap-2">
+                              <select
+                                aria-label={`Stage for ${a.full_name}`}
+                                value={a.stage}
+                                onChange={(e) => stageApplicantMutation.mutate({ applicantId: a.id, stage: e.target.value })}
+                                className="h-8 rounded border border-slate-200 bg-white px-2 text-xs"
+                              >
+                                <option value="applied">Applied</option>
+                                <option value="screening">Screening</option>
+                                <option value="interview">Interview</option>
+                                <option value="offer">Offer</option>
+                                <option value="rejected">Rejected</option>
+                              </select>
+                              <Button
+                                size="sm"
+                                variant="outline"
+                                loading={hireMutation.isPending}
+                                onClick={() => hireMutation.mutate(a.id)}
+                              >
+                                Hire &amp; Onboard
+                              </Button>
+                            </div>
                           )}
                         </div>
                       ))}
@@ -480,6 +614,77 @@ export function HrPage() {
             <div className="flex justify-end gap-2 pt-2">
               <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
               <Button loading={createEmpMutation.isPending} onClick={() => createEmpMutation.mutate()}>Onboard</Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+      <Dialog open={!!editingEmp} onOpenChange={(o) => !o && setEditingEmp(null)}>
+        <DialogContent title={`Edit Employee — ${editingEmp?.full_name || ''}`}>
+          <div className="space-y-3">
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label htmlFor="ed-emp-job">Job Title</Label>
+                <Input id="ed-emp-job" value={editJobTitle} onChange={(e) => setEditJobTitle(e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="ed-emp-sal">Base Salary</Label>
+                <Input id="ed-emp-sal" type="number" value={editSalary} onChange={(e) => setEditSalary(e.target.value)} />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label htmlFor="ed-emp-dept">Department</Label>
+                <select
+                  id="ed-emp-dept"
+                  value={editDepartmentId}
+                  onChange={(e) => setEditDepartmentId(e.target.value)}
+                  className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-sm"
+                >
+                  <option value="">Unassigned</option>
+                  {(d?.departments || []).map((dept) => (
+                    <option key={dept.id} value={dept.id}>{dept.name}</option>
+                  ))}
+                </select>
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="ed-emp-mgr">Manager</Label>
+                <select
+                  id="ed-emp-mgr"
+                  value={editManagerId}
+                  onChange={(e) => setEditManagerId(e.target.value)}
+                  className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-sm"
+                >
+                  <option value="">None</option>
+                  {(d?.employees || [])
+                    .filter((cand) => cand.id !== editingEmp?.id)
+                    .map((cand) => (
+                      <option key={cand.id} value={cand.id}>{cand.full_name}</option>
+                    ))}
+                </select>
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label htmlFor="ed-emp-end">Contract End Date</Label>
+                <Input id="ed-emp-end" type="date" value={editContractEnd} onChange={(e) => setEditContractEnd(e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="ed-emp-status">Status</Label>
+                <select
+                  id="ed-emp-status"
+                  value={editStatus}
+                  onChange={(e) => setEditStatus(e.target.value)}
+                  className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-sm"
+                >
+                  <option value="active">Active</option>
+                  <option value="on_leave">On Leave</option>
+                  <option value="terminated">Terminated</option>
+                </select>
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button variant="outline" onClick={() => setEditingEmp(null)}>Cancel</Button>
+              <Button loading={updateEmpMutation.isPending} onClick={() => updateEmpMutation.mutate()}>Save Profile</Button>
             </div>
           </div>
         </DialogContent>

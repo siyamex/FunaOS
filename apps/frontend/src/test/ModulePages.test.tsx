@@ -1009,6 +1009,7 @@ describe('Phase 10 Frontend Modules & Financial Extensions', () => {
     renderWithQuery(<FleetPage />);
     expect(await screen.findByText(/Total Cost: \$350\.00/i)).toBeInTheDocument();
     await user.click(await screen.findByRole('button', { name: /Log Service/i }));
+    await user.click(await screen.findByRole('button', { name: /Submit Service/i }));
 
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith(

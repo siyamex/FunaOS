@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, Download, FileText, Plus, Upload } from 'lucide-react';
+import { CheckCircle2, Download, FileText, Pencil, Plus, Upload } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -31,10 +31,16 @@ export function DocumentsPage() {
   const [statusFilter, setStatusFilter] = useState('');
   const [title, setTitle] = useState('');
   const [folder, setFolder] = useState('Operations SOPs');
+  const [docType, setDocType] = useState<'wiki' | 'policy' | 'contract' | 'template'>('wiki');
   const [content, setContent] = useState('');
   const [uploadTitle, setUploadTitle] = useState('');
   const [uploadFolder, setUploadFolder] = useState('Contracts');
   const [uploadFile, setUploadFile] = useState<File | null>(null);
+  const [editingDoc, setEditingDoc] = useState<DocumentRow | null>(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editFolder, setEditFolder] = useState('');
+  const [editDocType, setEditDocType] = useState<'wiki' | 'policy' | 'contract' | 'template'>('wiki');
+  const [editContent, setEditContent] = useState('');
 
   const { data: res } = useQuery({
     queryKey: ['documents', searchQuery, statusFilter],
@@ -51,7 +57,7 @@ export function DocumentsPage() {
     mutationFn: () =>
       apiRequest('/documents', {
         method: 'POST',
-        body: JSON.stringify({ title, folder, doc_type: 'wiki', content }),
+        body: JSON.stringify({ title, folder, doc_type: docType, content }),
       }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['documents'] });
@@ -70,6 +76,25 @@ export function DocumentsPage() {
       await queryClient.invalidateQueries({ queryKey: ['documents'] });
       addToast({ title: `Document ${vars.status}`, variant: 'success' });
     },
+  });
+
+  const saveEditMutation = useMutation({
+    mutationFn: () =>
+      apiRequest(`/documents/${editingDoc?.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          title: editTitle,
+          folder: editFolder,
+          doc_type: editDocType,
+          content: editContent,
+        }),
+      }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['documents'] });
+      setEditingDoc(null);
+      addToast({ title: 'Document content updated', variant: 'success' });
+    },
+    onError: (e: Error) => addToast({ title: 'Update failed', description: e.message, variant: 'error' }),
   });
 
   const uploadMutation = useMutation({
@@ -161,13 +186,26 @@ export function DocumentsPage() {
                 <FileText className="h-4 w-4 text-indigo-600" />
                 <div>
                   <p className="text-sm font-semibold text-slate-900">{doc.title}</p>
-                  <p className="text-slate-500">{doc.folder} · v{doc.version}</p>
+                  <p className="text-slate-500">{doc.folder} · {doc.doc_type} · v{doc.version}</p>
                 </div>
               </div>
               <Badge variant={doc.status === 'approved' ? 'success' : 'neutral'}>{doc.status}</Badge>
             </div>
             <p className="line-clamp-3 text-slate-600">{doc.content}</p>
             <div className="flex flex-wrap gap-2 pt-2">
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setEditingDoc(doc);
+                  setEditTitle(doc.title);
+                  setEditFolder(doc.folder);
+                  setEditDocType((doc.doc_type as typeof editDocType) || 'wiki');
+                  setEditContent(doc.content || '');
+                }}
+              >
+                <Pencil className="h-3.5 w-3.5" /> View / Edit Content
+              </Button>
               {doc.file_name && (
                 <Button size="sm" variant="secondary" onClick={() => downloadDoc(doc)}>
                   <Download className="h-3.5 w-3.5" /> {doc.file_name}
@@ -220,9 +258,25 @@ export function DocumentsPage() {
               <Label htmlFor="doc-title">Title</Label>
               <Input id="doc-title" value={title} onChange={(e) => setTitle(e.target.value)} />
             </div>
-            <div className="space-y-1">
-              <Label htmlFor="doc-folder">Folder</Label>
-              <Input id="doc-folder" value={folder} onChange={(e) => setFolder(e.target.value)} />
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label htmlFor="doc-folder">Folder</Label>
+                <Input id="doc-folder" value={folder} onChange={(e) => setFolder(e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="doc-type">Document Type</Label>
+                <select
+                  id="doc-type"
+                  value={docType}
+                  onChange={(e) => setDocType(e.target.value as typeof docType)}
+                  className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-sm"
+                >
+                  <option value="wiki">Wiki</option>
+                  <option value="policy">Policy</option>
+                  <option value="contract">Contract</option>
+                  <option value="template">Template</option>
+                </select>
+              </div>
             </div>
             <div className="space-y-1">
               <Label htmlFor="doc-body">Content</Label>
@@ -237,6 +291,51 @@ export function DocumentsPage() {
             <div className="flex justify-end gap-2 pt-2">
               <Button variant="outline" onClick={() => setOpen(false)}>Cancel</Button>
               <Button loading={createMutation.isPending} onClick={() => createMutation.mutate()}>Save Draft</Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!editingDoc} onOpenChange={(o) => !o && setEditingDoc(null)}>
+        <DialogContent title={`Edit Document — ${editingDoc?.title || ''}`} className="max-w-lg">
+          <div className="space-y-3">
+            <div className="space-y-1">
+              <Label htmlFor="ed-doc-title">Title</Label>
+              <Input id="ed-doc-title" value={editTitle} onChange={(e) => setEditTitle(e.target.value)} />
+            </div>
+            <div className="grid grid-cols-2 gap-3">
+              <div className="space-y-1">
+                <Label htmlFor="ed-doc-folder">Folder</Label>
+                <Input id="ed-doc-folder" value={editFolder} onChange={(e) => setEditFolder(e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="ed-doc-type">Type</Label>
+                <select
+                  id="ed-doc-type"
+                  value={editDocType}
+                  onChange={(e) => setEditDocType(e.target.value as typeof editDocType)}
+                  className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-sm"
+                >
+                  <option value="wiki">Wiki</option>
+                  <option value="policy">Policy</option>
+                  <option value="contract">Contract</option>
+                  <option value="template">Template</option>
+                </select>
+              </div>
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="ed-doc-body">Content</Label>
+              <textarea
+                id="ed-doc-body"
+                rows={6}
+                value={editContent}
+                onChange={(e) => setEditContent(e.target.value)}
+                className="w-full rounded-lg border border-slate-200 p-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-indigo-500"
+              />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button variant="outline" onClick={() => setEditingDoc(null)}>Cancel</Button>
+              <Button loading={saveEditMutation.isPending} onClick={() => saveEditMutation.mutate()}>Save Changes</Button>
             </div>
           </div>
         </DialogContent>

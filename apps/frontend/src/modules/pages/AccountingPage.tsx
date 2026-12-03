@@ -30,6 +30,17 @@ interface AccountingOverview {
     name: string;
     acquisition_cost: string;
     accumulated_depreciation: string;
+    status?: string;
+    disposed_at?: string | null;
+    disposal_amount?: string | null;
+  }>;
+  recurring_journals?: Array<{
+    id: string;
+    name: string;
+    frequency: string;
+    next_run_date: string;
+    is_active: boolean;
+    journal?: { code: string; name: string } | null;
   }>;
   currency_rates?: Array<{
     id: string;
@@ -100,6 +111,16 @@ export function AccountingPage() {
   const [budgetName, setBudgetName] = useState('');
   const [budgetAccountId, setBudgetAccountId] = useState('');
   const [budgetAmount, setBudgetAmount] = useState('10000');
+  const [extraJeLines, setExtraJeLines] = useState<Array<{ account_id: string; description: string; debit: string; credit: string }>>([]);
+  const [accCode, setAccCode] = useState('');
+  const [accName, setAccName] = useState('');
+  const [accType, setAccType] = useState<'asset' | 'liability' | 'equity' | 'revenue' | 'expense'>('expense');
+  const [faCode, setFaCode] = useState('');
+  const [faName, setFaName] = useState('');
+  const [faCost, setFaCost] = useState('5000');
+  const [faMonths, setFaMonths] = useState('36');
+  const [rjName, setRjName] = useState('');
+  const [rjAmount, setRjAmount] = useState('1000');
 
   const { data: res } = useQuery({
     queryKey: ['accounting-overview'],
@@ -130,6 +151,14 @@ export function AccountingPage() {
           lines: [
             { account_id: debitAcc || d?.accounts[0]?.id, description: reference, debit: Number(amount), credit: 0 },
             { account_id: creditAcc || d?.accounts[8]?.id || d?.accounts[1]?.id, description: reference, debit: 0, credit: Number(amount) },
+            ...extraJeLines
+              .filter((l) => l.account_id && (Number(l.debit) > 0 || Number(l.credit) > 0))
+              .map((l) => ({
+                account_id: l.account_id,
+                description: l.description || reference,
+                debit: Number(l.debit || 0),
+                credit: Number(l.credit || 0),
+              })),
           ],
         }),
       });
@@ -137,6 +166,7 @@ export function AccountingPage() {
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['accounting-overview'] });
       setJeOpen(false);
+      setExtraJeLines([]);
       addToast({ title: 'Balanced journal entry posted', variant: 'success' });
     },
     onError: (e: Error) => addToast({ title: 'Posting rejected', description: e.message, variant: 'error' }),
@@ -269,6 +299,92 @@ export function AccountingPage() {
     onError: (e: Error) => addToast({ title: 'Budget error', description: e.message, variant: 'error' }),
   });
 
+  const createAccountMutation = useMutation({
+    mutationFn: () =>
+      apiRequest('/accounting/accounts', {
+        method: 'POST',
+        body: JSON.stringify({ code: accCode, name: accName, type: accType }),
+      }),
+    onSuccess: async () => {
+      setAccCode('');
+      setAccName('');
+      await queryClient.invalidateQueries({ queryKey: ['accounting-overview'] });
+      addToast({ title: 'GL Account created', variant: 'success' });
+    },
+    onError: (e: Error) => addToast({ title: 'Account error', description: e.message, variant: 'error' }),
+  });
+
+  const createAssetMutation = useMutation({
+    mutationFn: () =>
+      apiRequest('/accounting/assets', {
+        method: 'POST',
+        body: JSON.stringify({
+          asset_code: faCode,
+          name: faName,
+          acquisition_date: new Date().toISOString().slice(0, 10),
+          acquisition_cost: Number(faCost),
+          salvage_value: 0,
+          useful_life_months: Number(faMonths || 36),
+        }),
+      }),
+    onSuccess: async () => {
+      setFaCode('');
+      setFaName('');
+      await queryClient.invalidateQueries({ queryKey: ['accounting-overview'] });
+      addToast({ title: 'Fixed asset registered', variant: 'success' });
+    },
+    onError: (e: Error) => addToast({ title: 'Asset error', description: e.message, variant: 'error' }),
+  });
+
+  const disposeAssetMutation = useMutation({
+    mutationFn: ({ id, disposal_amount }: { id: string; disposal_amount: number }) =>
+      apiRequest(`/accounting/assets/${id}/dispose`, {
+        method: 'POST',
+        body: JSON.stringify({ disposal_amount }),
+      }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['accounting-overview'] });
+      addToast({ title: 'Asset disposed & GL settled', variant: 'success' });
+    },
+    onError: (e: Error) => addToast({ title: 'Disposal failed', description: e.message, variant: 'error' }),
+  });
+
+  const createRecurringMutation = useMutation({
+    mutationFn: () => {
+      const genJournal = d?.journals.find((j) => j.code === 'GEN') || d?.journals[0];
+      const expAcc = d?.accounts.find((a) => a.type === 'expense') || d?.accounts[0];
+      const bankAcc = d?.accounts.find((a) => a.code === '1010') || d?.accounts[1] || d?.accounts[0];
+      return apiRequest('/accounting/recurring', {
+        method: 'POST',
+        body: JSON.stringify({
+          journal_id: genJournal?.id,
+          name: rjName,
+          frequency: 'monthly',
+          next_run_date: new Date().toISOString().slice(0, 10),
+          lines: [
+            { account_id: expAcc?.id, description: rjName, debit: Number(rjAmount), credit: 0 },
+            { account_id: bankAcc?.id, description: rjName, debit: 0, credit: Number(rjAmount) },
+          ],
+        }),
+      });
+    },
+    onSuccess: async () => {
+      setRjName('');
+      await queryClient.invalidateQueries({ queryKey: ['accounting-overview'] });
+      addToast({ title: 'Recurring schedule saved', variant: 'success' });
+    },
+    onError: (e: Error) => addToast({ title: 'Recurring error', description: e.message, variant: 'error' }),
+  });
+
+  const runRecurringMutation = useMutation({
+    mutationFn: (id: string) => apiRequest(`/accounting/recurring/${id}/run`, { method: 'POST' }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['accounting-overview'] });
+      addToast({ title: 'Recurring journal executed', variant: 'success' });
+    },
+    onError: (e: Error) => addToast({ title: 'Execution failed', description: e.message, variant: 'error' }),
+  });
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -392,7 +508,34 @@ export function AccountingPage() {
       )}
 
       {tab === 'entries' && d && (
-        <div className="space-y-3">
+        <div className="space-y-4">
+          <Card className="p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold text-slate-900">Recurring Journal Schedules</h2>
+              <div className="flex flex-wrap items-center gap-2">
+                <Input value={rjName} onChange={(e) => setRjName(e.target.value)} placeholder="Monthly Accrual Name" className="h-8 w-44 text-xs" />
+                <Input type="number" value={rjAmount} onChange={(e) => setRjAmount(e.target.value)} className="h-8 w-24 text-xs" />
+                <Button size="sm" disabled={!rjName.trim()} loading={createRecurringMutation.isPending} onClick={() => createRecurringMutation.mutate()}>
+                  <Plus className="h-3.5 w-3.5" /> Add Schedule
+                </Button>
+              </div>
+            </div>
+            {(d.recurring_journals || []).length > 0 && (
+              <div className="divide-y divide-slate-100 text-xs">
+                {(d.recurring_journals || []).map((rj) => (
+                  <div key={rj.id} className="flex items-center justify-between py-2">
+                    <span>
+                      <strong>{rj.name}</strong> ({rj.frequency}) · Next Run: {rj.next_run_date}
+                    </span>
+                    <Button size="sm" variant="outline" loading={runRecurringMutation.isPending} onClick={() => runRecurringMutation.mutate(rj.id)}>
+                      Run Now
+                    </Button>
+                  </div>
+                ))}
+              </div>
+            )}
+          </Card>
+
           {d.entries.map((je) => (
             <Card key={je.id} className="p-4 space-y-2">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -438,8 +581,31 @@ export function AccountingPage() {
             </div>
           </Card>
 
-          <Card className="p-5 space-y-3">
-            <h2 className="text-sm font-semibold text-slate-900">Fiscal Periods</h2>
+          <div className="space-y-4">
+            <Card className="p-5 space-y-3">
+              <h2 className="text-sm font-semibold text-slate-900">New GL Account</h2>
+              <div className="grid grid-cols-2 gap-2">
+                <Input value={accCode} onChange={(e) => setAccCode(e.target.value)} placeholder="Code (6200)" />
+                <select
+                  value={accType}
+                  onChange={(e) => setAccType(e.target.value as typeof accType)}
+                  className="h-9 rounded-lg border border-slate-200 bg-white px-2 text-xs"
+                >
+                  <option value="asset">asset</option>
+                  <option value="liability">liability</option>
+                  <option value="equity">equity</option>
+                  <option value="revenue">revenue</option>
+                  <option value="expense">expense</option>
+                </select>
+              </div>
+              <Input value={accName} onChange={(e) => setAccName(e.target.value)} placeholder="Account Name" />
+              <Button className="w-full" size="sm" disabled={!accCode.trim() || !accName.trim()} loading={createAccountMutation.isPending} onClick={() => createAccountMutation.mutate()}>
+                Add GL Account
+              </Button>
+            </Card>
+
+            <Card className="p-5 space-y-3">
+              <h2 className="text-sm font-semibold text-slate-900">Fiscal Periods</h2>
             {d.fiscal_periods.map((p) => (
               <div key={p.id} className="flex items-center justify-between rounded-lg border border-slate-200 p-3 text-xs">
                 <div>
@@ -456,6 +622,7 @@ export function AccountingPage() {
               </div>
             ))}
           </Card>
+          </div>
         </div>
       )}
 
@@ -553,22 +720,46 @@ export function AccountingPage() {
       )}
 
       {tab === 'assets' && d && (
-        <div className="space-y-3">
-          {d.fixed_assets.length === 0 ? (
-            <Card className="p-6 text-center text-xs text-slate-500">No fixed assets registered yet.</Card>
-          ) : (
-            d.fixed_assets.map((asset) => (
-              <Card key={asset.id} className="p-4 flex items-center justify-between text-xs">
-                <div>
-                  <p className="font-semibold text-slate-900">{asset.asset_code} — {asset.name}</p>
-                  <p className="text-slate-500">Cost: {Number(asset.acquisition_cost).toFixed(2)} · Accum Dep: {Number(asset.accumulated_depreciation).toFixed(2)}</p>
-                </div>
-                <Button size="sm" variant="outline" onClick={() => depreciateMutation.mutate(asset.id)}>
-                  Run Monthly Depreciation
-                </Button>
-              </Card>
-            ))
-          )}
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
+          <Card className="p-5 space-y-3">
+            <h2 className="text-sm font-semibold text-slate-900">Register Fixed Asset</h2>
+            <Input value={faCode} onChange={(e) => setFaCode(e.target.value)} placeholder="Asset Code (FA-001)" />
+            <Input value={faName} onChange={(e) => setFaName(e.target.value)} placeholder="Asset Name" />
+            <div className="grid grid-cols-2 gap-2">
+              <Input type="number" value={faCost} onChange={(e) => setFaCost(e.target.value)} placeholder="Cost" />
+              <Input type="number" value={faMonths} onChange={(e) => setFaMonths(e.target.value)} placeholder="Life (mo)" />
+            </div>
+            <Button className="w-full" disabled={!faCode.trim() || !faName.trim()} loading={createAssetMutation.isPending} onClick={() => createAssetMutation.mutate()}>
+              Register Fixed Asset
+            </Button>
+          </Card>
+          <div className="space-y-3 lg:col-span-2">
+            {d.fixed_assets.length === 0 ? (
+              <Card className="p-6 text-center text-xs text-slate-500">No fixed assets registered yet.</Card>
+            ) : (
+              d.fixed_assets.map((asset) => (
+                <Card key={asset.id} className="p-4 flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <div>
+                    <div className="flex items-center gap-2">
+                      <p className="font-semibold text-slate-900">{asset.asset_code} — {asset.name}</p>
+                      {asset.status && <Badge variant={asset.status === 'disposed' ? 'neutral' : 'info'}>{asset.status}</Badge>}
+                    </div>
+                    <p className="text-slate-500">Cost: {Number(asset.acquisition_cost).toFixed(2)} · Accum Dep: {Number(asset.accumulated_depreciation).toFixed(2)}</p>
+                  </div>
+                  {asset.status !== 'disposed' && (
+                    <div className="flex flex-wrap gap-2">
+                      <Button size="sm" variant="outline" onClick={() => depreciateMutation.mutate(asset.id)}>
+                        Run Monthly Depreciation
+                      </Button>
+                      <Button size="sm" variant="danger" onClick={() => disposeAssetMutation.mutate({ id: asset.id, disposal_amount: 0 })}>
+                        Dispose
+                      </Button>
+                    </div>
+                  )}
+                </Card>
+              ))
+            )}
+          </div>
         </div>
       )}
 
@@ -707,6 +898,30 @@ export function AccountingPage() {
               <Label htmlFor="je-ref">Reference</Label>
               <Input id="je-ref" value={reference} onChange={(e) => setReference(e.target.value)} />
             </div>
+            {extraJeLines.map((leg, idx) => (
+              <div key={idx} className="grid grid-cols-5 items-end gap-1.5 rounded-lg border border-slate-200 p-2 text-xs">
+                <select
+                  value={leg.account_id}
+                  onChange={(e) => setExtraJeLines((prev) => prev.map((r, i) => (i === idx ? { ...r, account_id: e.target.value } : r)))}
+                  className="col-span-2 h-8 rounded border border-slate-200 bg-white px-2 text-xs"
+                >
+                  {(d?.accounts || []).map((a) => (
+                    <option key={a.id} value={a.id}>{a.code} — {a.name}</option>
+                  ))}
+                </select>
+                <Input type="number" placeholder="Dr" value={leg.debit} onChange={(e) => setExtraJeLines((prev) => prev.map((r, i) => (i === idx ? { ...r, debit: e.target.value } : r)))} />
+                <Input type="number" placeholder="Cr" value={leg.credit} onChange={(e) => setExtraJeLines((prev) => prev.map((r, i) => (i === idx ? { ...r, credit: e.target.value } : r)))} />
+                <Button size="sm" variant="ghost" onClick={() => setExtraJeLines((prev) => prev.filter((_, i) => i !== idx))}>Del</Button>
+              </div>
+            ))}
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() => setExtraJeLines((prev) => [...prev, { account_id: d?.accounts[0]?.id || '', description: reference, debit: '0', credit: '0' }])}
+            >
+              <Plus className="h-3.5 w-3.5" /> Add Leg
+            </Button>
             <div className="flex justify-end gap-2 pt-2">
               <Button variant="outline" onClick={() => setJeOpen(false)}>Cancel</Button>
               <Button loading={createEntryMutation.isPending} onClick={() => createEntryMutation.mutate()}>Post Entry</Button>

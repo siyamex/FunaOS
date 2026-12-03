@@ -59,11 +59,15 @@ class CollaborationController
     {
         $this->ensureEnabled();
         $channel = TeamChannel::query()->findOrFail($channelId);
-        $data = $request->validate(['body' => ['required', 'string', 'max:2000']]);
+        $data = $request->validate([
+            'body' => ['required', 'string', 'max:2000'],
+            'parent_message_id' => ['nullable', 'uuid'],
+        ]);
 
         $msg = ChannelMessage::query()->create([
             'channel_id' => $channel->id,
             'user_id' => $request->user()->id,
+            'parent_message_id' => $data['parent_message_id'] ?? null,
             'body' => $data['body'],
         ]);
 

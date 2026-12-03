@@ -18,6 +18,7 @@ use App\Modules\Accounting\Models\Journal;
 use App\Modules\Accounting\Models\JournalEntry;
 use App\Modules\Accounting\Models\JournalEntryLine;
 use App\Modules\Accounting\Models\Payment;
+use App\Modules\Accounting\Models\RecurringJournal;
 use App\Modules\Accounting\Services\AccountingService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -47,6 +48,7 @@ class AccountingController
                 'payments' => Payment::query()->with('contact:id,name')->orderByDesc('created_at')->limit(30)->get(),
                 'bank_statement_lines' => BankStatementLine::query()->with('matchedPayment:id,payment_number,amount')->orderByDesc('transaction_date')->get(),
                 'fixed_assets' => FixedAsset::query()->orderBy('asset_code')->get(),
+                'recurring_journals' => RecurringJournal::query()->with('journal:id,code,name')->orderBy('name')->get(),
                 'currency_rates' => CurrencyRate::query()->orderByDesc('effective_date')->get(),
                 'budgets' => $this->budgetsWithVariance($company->id),
                 'aging' => [
@@ -447,6 +449,59 @@ class AccountingController
         );
 
         return response()->json(['data' => ['journal_entry' => $je, 'asset' => $asset->fresh()]]);
+    }
+
+    public function disposeAsset(Request $request, string $id): JsonResponse
+    {
+        $this->ensureEnabled();
+        $asset = FixedAsset::query()->findOrFail($id);
+        $data = $request->validate(['disposal_amount' => ['required', 'numeric', 'min:0']]);
+
+        $updated = $this->accounting->disposeFixedAsset(
+            $asset,
+            $this->context->company(),
+            (string) $data['disposal_amount'],
+            $request->user(),
+        );
+
+        return response()->json(['data' => $updated]);
+    }
+
+    public function storeRecurringJournal(Request $request): JsonResponse
+    {
+        $this->ensureEnabled();
+        $data = $request->validate([
+            'journal_id' => ['required', 'uuid'],
+            'name' => ['required', 'string', 'max:255'],
+            'frequency' => ['required', 'in:monthly,quarterly,annual'],
+            'next_run_date' => ['required', 'date'],
+            'lines' => ['required', 'array', 'min:2'],
+            'lines.*.account_id' => ['required', 'uuid'],
+            'lines.*.description' => ['required', 'string', 'max:255'],
+            'lines.*.debit' => ['required', 'numeric', 'min:0'],
+            'lines.*.credit' => ['required', 'numeric', 'min:0'],
+        ]);
+
+        Journal::query()->findOrFail($data['journal_id']);
+        $rj = RecurringJournal::query()->create([
+            'journal_id' => $data['journal_id'],
+            'name' => $data['name'],
+            'frequency' => $data['frequency'],
+            'next_run_date' => $data['next_run_date'],
+            'lines' => $data['lines'],
+            'is_active' => true,
+        ]);
+
+        return response()->json(['data' => $rj->load('journal:id,code,name')], 201);
+    }
+
+    public function runRecurringJournal(Request $request, string $id): JsonResponse
+    {
+        $this->ensureEnabled();
+        $rj = RecurringJournal::query()->findOrFail($id);
+        $je = $this->accounting->runRecurringJournal($rj, $this->context->company(), $request->user());
+
+        return response()->json(['data' => ['journal_entry' => $je, 'recurring_journal' => $rj->fresh()->load('journal:id,code,name')]]);
     }
 
     private function ensureEnabled(): void

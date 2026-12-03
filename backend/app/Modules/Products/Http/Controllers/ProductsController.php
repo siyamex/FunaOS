@@ -50,6 +50,7 @@ class ProductsController
             'sale_price' => ['required', 'numeric', 'min:0'],
             'cost_price' => ['required', 'numeric', 'min:0'],
             'tax_rate_percent' => ['nullable', 'numeric', 'min:0', 'max:100'],
+            'track_serial_lot' => ['boolean'],
             'reorder_min_qty' => ['nullable', 'numeric', 'min:0'],
             'reorder_target_qty' => ['nullable', 'numeric', 'min:0'],
             'category_id' => ['nullable', 'uuid'],
@@ -74,7 +75,39 @@ class ProductsController
 
         $this->audit->record('products.created', 'product', $product->id, null, ['sku' => $product->sku, 'name' => $product->name]);
 
-        return response()->json(['data' => $product], 201);
+        return response()->json(['data' => $product->load('category:id,name,code')], 201);
+    }
+
+    public function update(Request $request, string $id): JsonResponse
+    {
+        $this->ensureEnabled();
+        $product = Product::query()->findOrFail($id);
+
+        $data = $request->validate([
+            'name' => ['sometimes', 'string', 'max:255'],
+            'barcode' => ['nullable', 'string', 'max:64'],
+            'uom' => ['nullable', 'string', 'max:32'],
+            'sale_price' => ['sometimes', 'numeric', 'min:0'],
+            'cost_price' => ['sometimes', 'numeric', 'min:0'],
+            'tax_rate_percent' => ['sometimes', 'numeric', 'min:0', 'max:100'],
+            'track_serial_lot' => ['sometimes', 'boolean'],
+            'reorder_min_qty' => ['sometimes', 'numeric', 'min:0'],
+            'reorder_target_qty' => ['sometimes', 'numeric', 'min:0'],
+            'category_id' => ['nullable', 'uuid'],
+            'is_active' => ['sometimes', 'boolean'],
+        ]);
+
+        foreach (['sale_price', 'cost_price', 'tax_rate_percent', 'reorder_min_qty', 'reorder_target_qty'] as $decField) {
+            if (array_key_exists($decField, $data) && $data[$decField] !== null) {
+                $data[$decField] = Decimal::normalize((string) $data[$decField]);
+            }
+        }
+
+        $old = $product->only(array_keys($data));
+        $product->update($data);
+        $this->audit->record('products.updated', 'product', $product->id, $old, $data);
+
+        return response()->json(['data' => $product->fresh()->load('category:id,name,code')]);
     }
 
     public function categories(): JsonResponse
@@ -118,6 +151,8 @@ class ProductsController
             'name' => ['required', 'string', 'max:255'],
             'contact_id' => ['nullable', 'uuid'],
             'is_default' => ['boolean'],
+            'valid_from' => ['nullable', 'date'],
+            'valid_to' => ['nullable', 'date'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.product_id' => ['required', 'uuid'],
             'items.*.min_quantity' => ['nullable', 'numeric', 'gt:0'],
@@ -138,6 +173,8 @@ class ProductsController
                 'contact_id' => $data['contact_id'] ?? null,
                 'is_default' => (bool) ($data['is_default'] ?? false),
                 'is_active' => true,
+                'valid_from' => $data['valid_from'] ?? null,
+                'valid_to' => $data['valid_to'] ?? null,
             ]);
 
             foreach ($data['items'] as $item) {

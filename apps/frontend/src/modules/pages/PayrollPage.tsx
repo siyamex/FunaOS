@@ -22,9 +22,11 @@ interface PayrollRunRow {
     id: string;
     base_salary: string;
     overtime_pay: string;
+    allowances?: string;
     gross_pay: string;
     tax_deduction: string;
     pension_deduction: string;
+    other_deductions?: string;
     net_pay: string;
     employee: { full_name: string; employee_code: string };
   }>;
@@ -35,6 +37,7 @@ export function PayrollPage() {
   const { addToast } = useAppStore();
   const [periodStart, setPeriodStart] = useState(new Date().toISOString().slice(0, 8) + '01');
   const [periodEnd, setPeriodEnd] = useState(new Date().toISOString().slice(0, 10));
+  const [defaultAllowance, setDefaultAllowance] = useState('0');
   const [printHtml, setPrintHtml] = useState<string | null>(null);
 
   const openPrint = async (id: string) => {
@@ -52,11 +55,17 @@ export function PayrollPage() {
   });
 
   const generateMutation = useMutation({
-    mutationFn: () =>
-      apiRequest('/payroll/runs', {
+    mutationFn: () => {
+      const allowVal = Number(defaultAllowance);
+      return apiRequest('/payroll/runs', {
         method: 'POST',
-        body: JSON.stringify({ period_start: periodStart, period_end: periodEnd }),
-      }),
+        body: JSON.stringify({
+          period_start: periodStart,
+          period_end: periodEnd,
+          ...(allowVal > 0 ? { default_allowance: allowVal } : {}),
+        }),
+      });
+    },
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['payroll-runs'] });
       addToast({ title: 'Deterministic payroll run generated', variant: 'success' });
@@ -89,6 +98,10 @@ export function PayrollPage() {
         <div className="space-y-1">
           <Label htmlFor="pr-end">Period End</Label>
           <Input id="pr-end" type="date" value={periodEnd} onChange={(e) => setPeriodEnd(e.target.value)} />
+        </div>
+        <div className="space-y-1">
+          <Label htmlFor="pr-allow">Default Allowance / Bonus</Label>
+          <Input id="pr-allow" type="number" className="w-36" value={defaultAllowance} onChange={(e) => setDefaultAllowance(e.target.value)} />
         </div>
         <Button loading={generateMutation.isPending} onClick={() => generateMutation.mutate()}>
           <Play className="h-3.5 w-3.5" /> Generate Payroll Batch
@@ -134,11 +147,12 @@ export function PayrollPage() {
 
             <div className="divide-y divide-slate-100 text-xs">
               {run.payslips.map((ps) => (
-                <div key={ps.id} className="grid grid-cols-5 py-2">
+                <div key={ps.id} className="grid grid-cols-6 gap-2 py-2">
                   <span className="font-medium text-slate-900">{ps.employee.full_name}</span>
                   <span>Base: {Number(ps.base_salary).toFixed(2)}</span>
                   <span>OT: {Number(ps.overtime_pay).toFixed(2)}</span>
-                  <span>Tax+Pen: {(Number(ps.tax_deduction) + Number(ps.pension_deduction)).toFixed(2)}</span>
+                  <span>Allow: {Number(ps.allowances ?? 0).toFixed(2)}</span>
+                  <span>Ded: {(Number(ps.tax_deduction) + Number(ps.pension_deduction) + Number(ps.other_deductions ?? 0)).toFixed(2)}</span>
                   <span className="text-right font-semibold text-emerald-700">Net: {Number(ps.net_pay).toFixed(2)}</span>
                 </div>
               ))}
