@@ -20,8 +20,7 @@ class WebhookController
         private readonly CompanyContext $context,
         private readonly ModuleRegistry $modules,
         private readonly AuditLogService $audit,
-    ) {
-    }
+    ) {}
 
     public function index(): JsonResponse
     {
@@ -56,7 +55,7 @@ class WebhookController
         );
 
         return CsvExport::streamDownload(
-            'webhooks-' . now()->format('Y-m-d') . '.csv',
+            'webhooks-'.now()->format('Y-m-d').'.csv',
             ['Name', 'URL', 'Events', 'Status', 'Last HTTP Status', 'Last Triggered At'],
             $rows,
         );
@@ -191,7 +190,7 @@ class WebhookController
             $statusCode = $resp->status();
         } catch (\Throwable $e) {
             throw new DomainException(
-                'Webhook delivery failed: ' . $e->getMessage(),
+                'Webhook delivery failed: '.$e->getMessage(),
                 'WEBHOOK_DELIVERY_FAILED',
                 502,
             );

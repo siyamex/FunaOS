@@ -88,61 +88,61 @@ class CoreServiceProvider extends ServiceProvider
         $registry = $this->app->make(ModuleRegistry::class);
 
         // Phase 1 Core
-        $registry->register(new CorePlatformModule());
-        $registry->register(new CoreIamModule());
-        $registry->register(new CoreAuditModule());
-        $registry->register(new WebhooksModule());
+        $registry->register(new CorePlatformModule);
+        $registry->register(new CoreIamModule);
+        $registry->register(new CoreAuditModule);
+        $registry->register(new WebhooksModule);
 
         // Phase 2 Essential Business Apps
-        $registry->register(new ContactsModule());
-        $registry->register(new ProductsModule());
-        $registry->register(new CrmModule());
-        $registry->register(new InventoryModule());
-        $registry->register(new SalesModule());
-        $registry->register(new PurchaseModule());
-        $registry->register(new InvoicingModule());
+        $registry->register(new ContactsModule);
+        $registry->register(new ProductsModule);
+        $registry->register(new CrmModule);
+        $registry->register(new InventoryModule);
+        $registry->register(new SalesModule);
+        $registry->register(new PurchaseModule);
+        $registry->register(new InvoicingModule);
 
         // Phase 3 Financial Management
-        $registry->register(new AccountingModule());
+        $registry->register(new AccountingModule);
 
         // Phase 4 Workforce Management
-        $registry->register(new HrModule());
-        $registry->register(new PayrollModule());
+        $registry->register(new HrModule);
+        $registry->register(new PayrollModule);
 
         // Phase 5 Operations & Productivity
-        $registry->register(new ProjectsModule());
-        $registry->register(new HelpdeskModule());
-        $registry->register(new PosModule());
-        $registry->register(new ManufacturingModule());
-        $registry->register(new DocumentsModule());
+        $registry->register(new ProjectsModule);
+        $registry->register(new HelpdeskModule);
+        $registry->register(new PosModule);
+        $registry->register(new ManufacturingModule);
+        $registry->register(new DocumentsModule);
 
         // Phase 6 Advanced Platform
-        $registry->register(new AiAssistantModule());
-        $registry->register(new WorkflowModule());
-        $registry->register(new AppBuilderModule());
-        $registry->register(new ReportsModule());
+        $registry->register(new AiAssistantModule);
+        $registry->register(new WorkflowModule);
+        $registry->register(new AppBuilderModule);
+        $registry->register(new ReportsModule);
 
         // Phase 7 Ecosystem
-        $registry->register(new MarketplaceModule());
-        $registry->register(new SaasModule());
+        $registry->register(new MarketplaceModule);
+        $registry->register(new SaasModule);
 
         // Digital Presence & Data Migration
-        $registry->register(new WebsiteModule());
-        $registry->register(new EcommerceModule());
-        $registry->register(new DataImportModule());
-        $registry->register(new ExpensesModule());
-        $registry->register(new FleetModule());
+        $registry->register(new WebsiteModule);
+        $registry->register(new EcommerceModule);
+        $registry->register(new DataImportModule);
+        $registry->register(new ExpensesModule);
+        $registry->register(new FleetModule);
 
         // Phase 10 Complete Platform
-        $registry->register(new MarketingModule());
-        $registry->register(new AssetsModule());
-        $registry->register(new CollaborationModule());
-        $registry->register(new PortalModule());
+        $registry->register(new MarketingModule);
+        $registry->register(new AssetsModule);
+        $registry->register(new CollaborationModule);
+        $registry->register(new PortalModule);
 
         // Industry Verticals
-        $registry->register(new HealthcareModule());
-        $registry->register(new EducationModule());
-        $registry->register(new GrantsModule());
+        $registry->register(new HealthcareModule);
+        $registry->register(new EducationModule);
+        $registry->register(new GrantsModule);
 
         if ($this->app->runningInConsole()) {
             $this->commands([RunOperationalAlertsCommand::class]);

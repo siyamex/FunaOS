@@ -46,7 +46,7 @@ class WebsiteController
                 $page->title,
                 $page->locale,
                 $page->status,
-                'v' . $page->version,
+                'v'.$page->version,
                 $page->updated_at?->toIso8601String() ?? '',
             ];
         }
@@ -67,7 +67,7 @@ class WebsiteController
         ]);
 
         return CsvExport::streamDownload(
-            'website-cms-content-' . now()->format('Y-m-d') . '.csv',
+            'website-cms-content-'.now()->format('Y-m-d').'.csv',
             ['Kind', 'Slug', 'Title', 'Locale', 'Status', 'Version', 'Published / Updated At'],
             $rows,
         );
@@ -141,7 +141,7 @@ class WebsiteController
         ]);
 
         $post = WebsitePost::query()->create([
-            'slug' => Str::slug($data['title']) . '-' . Str::lower(Str::random(4)),
+            'slug' => Str::slug($data['title']).'-'.Str::lower(Str::random(4)),
             'title' => $data['title'],
             'excerpt' => $data['excerpt'] ?? null,
             'body' => $data['body'],

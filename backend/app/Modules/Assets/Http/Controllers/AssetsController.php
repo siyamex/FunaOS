@@ -64,7 +64,7 @@ class AssetsController
         ]);
 
         return CsvExport::streamDownload(
-            'enterprise-assets-' . now()->format('Y-m-d') . '.csv',
+            'enterprise-assets-'.now()->format('Y-m-d').'.csv',
             ['Asset Tag', 'Name', 'Category', 'Location', 'Condition', 'Next Maintenance Date'],
             $rows,
         );

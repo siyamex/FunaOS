@@ -73,7 +73,7 @@ class MarketplaceController
         ]);
 
         return CsvExport::streamDownload(
-            'marketplace-catalog-' . now()->format('Y-m-d') . '.csv',
+            'marketplace-catalog-'.now()->format('Y-m-d').'.csv',
             ['Slug', 'Name', 'Kind', 'Publisher', 'Version', 'Monthly Price', 'Verified', 'Installed Version', 'License Status'],
             $rows,
         );

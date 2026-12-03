@@ -26,8 +26,7 @@ class IamController
         private readonly PermissionEvaluator $evaluator,
         private readonly AuditLogService $audit,
         private readonly PasswordPolicyService $passwordPolicy,
-    ) {
-    }
+    ) {}
 
     public function users(Request $request): JsonResponse
     {
@@ -37,7 +36,7 @@ class IamController
         $users = User::query()
             ->where('tenant_id', $tenantId)
             ->when($q !== '', function ($query) use ($q) {
-                $like = '%' . $q . '%';
+                $like = '%'.$q.'%';
                 $query->where(fn ($sub) => $sub->where('name', 'like', $like)->orWhere('email', 'like', $like));
             })
             ->with(['companies:id,name,code'])
@@ -81,7 +80,7 @@ class IamController
         $users = User::query()
             ->where('tenant_id', $tenantId)
             ->when($q !== '', function ($query) use ($q) {
-                $like = '%' . $q . '%';
+                $like = '%'.$q.'%';
                 $query->where(fn ($sub) => $sub->where('name', 'like', $like)->orWhere('email', 'like', $like));
             })
             ->with(['companies:id,name,code'])
@@ -119,7 +118,7 @@ class IamController
         );
 
         return CsvExport::streamDownload(
-            'iam-users-access-matrix-' . now()->format('Y-m-d') . '.csv',
+            'iam-users-access-matrix-'.now()->format('Y-m-d').'.csv',
             ['Name', 'Email', 'Status', 'MFA Enabled', 'Companies', 'Assigned Roles', 'Last Login At'],
             $rows,
         );
@@ -387,7 +386,7 @@ class IamController
         );
 
         return CsvExport::streamDownload(
-            'iam-roles-matrix-' . now()->format('Y-m-d') . '.csv',
+            'iam-roles-matrix-'.now()->format('Y-m-d').'.csv',
             ['Role Name', 'Slug', 'System Role', 'Parent Role', 'Direct Permissions Count', 'Permission Keys'],
             $rows,
         );

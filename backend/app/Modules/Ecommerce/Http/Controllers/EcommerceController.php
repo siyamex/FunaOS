@@ -288,7 +288,7 @@ class EcommerceController
         ]);
 
         return CsvExport::streamDownload(
-            'ecommerce-orders-' . now()->format('Y-m-d') . '.csv',
+            'ecommerce-orders-'.now()->format('Y-m-d').'.csv',
             ['Order #', 'Customer', 'Email', 'Coupon Code', 'Status', 'Subtotal', 'Discount', 'Tax Total', 'Grand Total', 'Created At'],
             $rows,
         );

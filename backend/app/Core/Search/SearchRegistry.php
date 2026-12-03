@@ -9,9 +9,7 @@ use App\Models\User;
 
 final class SearchRegistry
 {
-    public function __construct(private readonly ModuleRegistry $moduleRegistry)
-    {
-    }
+    public function __construct(private readonly ModuleRegistry $moduleRegistry) {}
 
     /**
      * @return list<array{id: string, type: string, title: string, subtitle: string, url: string, module: string, badge: string}>

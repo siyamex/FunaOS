@@ -26,9 +26,7 @@ use Illuminate\Support\Facades\DB;
  */
 final class AccountingService
 {
-    public function __construct(private readonly AuditLogService $audit)
-    {
-    }
+    public function __construct(private readonly AuditLogService $audit) {}
 
     public function ensureDefaultCoa(Company $company): void
     {
@@ -936,7 +934,7 @@ final class AccountingService
                 continue;
             }
 
-            $haystack = strtolower(trim(($line->reference ?? '') . ' ' . $line->description));
+            $haystack = strtolower(trim(($line->reference ?? '').' '.$line->description));
             $refMatches = $candidates->filter(function (Payment $payment) use ($haystack) {
                 $payRef = strtolower(trim((string) ($payment->reference ?? '')));
                 $payNum = strtolower(trim($payment->payment_number));

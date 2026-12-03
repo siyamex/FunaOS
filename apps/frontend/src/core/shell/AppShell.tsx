@@ -7,6 +7,7 @@ import {
   ChevronLeft,
   ChevronRight,
   Command,
+  Download,
   Globe,
   LayoutGrid,
   LogOut,
@@ -17,7 +18,7 @@ import {
   Sparkles,
   X,
 } from 'lucide-react';
-import { apiRequest } from '@/lib/api';
+import { apiDownload, apiRequest } from '@/lib/api';
 import { isRtlLocale, LOCALES, t, type LocaleCode } from '@/lib/i18n';
 import { cn } from '@/lib/utils';
 import { useAppStore } from '@/store/useAppStore';
@@ -451,13 +452,23 @@ export function AppShell() {
                 <div className="liquid-glass-elevated absolute right-0 z-40 mt-2 w-80 rounded-2xl p-3.5">
                   <div className="flex items-center justify-between border-b border-slate-200/60 pb-2">
                     <p className="text-xs font-semibold text-slate-900">Notifications</p>
-                    <button
-                      type="button"
-                      onClick={handleMarkAllRead}
-                      className="text-[11px] font-medium text-indigo-600 hover:text-indigo-700"
-                    >
-                      Mark all read
-                    </button>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => apiDownload('/notifications/export', 'notifications.csv')}
+                        aria-label="Export Notifications CSV"
+                        className="inline-flex items-center gap-1 text-[11px] font-medium text-slate-600 hover:text-indigo-600"
+                      >
+                        <Download className="h-3 w-3" /> CSV
+                      </button>
+                      <button
+                        type="button"
+                        onClick={handleMarkAllRead}
+                        className="text-[11px] font-medium text-indigo-600 hover:text-indigo-700"
+                      >
+                        Mark all read
+                      </button>
+                    </div>
                   </div>
                   <div className="mt-2 max-h-72 space-y-2 overflow-y-auto">
                     {(notifRes?.data || []).length === 0 ? (

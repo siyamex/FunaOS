@@ -25,7 +25,7 @@ final class TotpService
     {
         $codes = [];
         for ($i = 0; $i < $count; $i++) {
-            $codes[] = strtoupper(Str::random(4) . '-' . Str::random(4));
+            $codes[] = strtoupper(Str::random(4).'-'.Str::random(4));
         }
 
         return $codes;
@@ -33,7 +33,7 @@ final class TotpService
 
     public function provisioningUri(string $issuer, string $email, string $secret): string
     {
-        $label = rawurlencode($issuer . ':' . $email);
+        $label = rawurlencode($issuer.':'.$email);
         $issuerParam = rawurlencode($issuer);
 
         return "otpauth://totp/{$label}?secret={$secret}&issuer={$issuerParam}&algorithm=SHA1&digits=6&period=30";

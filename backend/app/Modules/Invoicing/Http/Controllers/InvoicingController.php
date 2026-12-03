@@ -9,6 +9,7 @@ use App\Core\Shared\CsvExport;
 use App\Core\Shared\Decimal;
 use App\Core\Shared\Exceptions\DomainException;
 use App\Core\Tenancy\CompanyContext;
+use App\Models\User;
 use App\Modules\Accounting\Services\AccountingService;
 use App\Modules\Contacts\Models\Contact;
 use App\Modules\Invoicing\Models\Invoice;
@@ -83,7 +84,7 @@ class InvoicingController
         ]);
 
         return CsvExport::streamDownload(
-            'invoices-' . now()->format('Y-m-d') . '.csv',
+            'invoices-'.now()->format('Y-m-d').'.csv',
             ['Invoice #', 'Type', 'Partner', 'Status', 'Issue Date', 'Due Date', 'Currency', 'Grand Total', 'Amount Paid', 'Amount Due', 'Journal Entry #'],
             $rows,
         );
@@ -269,7 +270,7 @@ class InvoicingController
         ]);
     }
 
-    private function dispatchDunningReminder(Invoice $invoice, \App\Models\User $actor, ?string $note = null): array
+    private function dispatchDunningReminder(Invoice $invoice, User $actor, ?string $note = null): array
     {
         $daysOverdue = $invoice->due_date
             ? max(0, (int) $invoice->due_date->startOfDay()->diffInDays(now()->startOfDay(), false))
@@ -325,14 +326,14 @@ class InvoicingController
             $rows .= "<tr><td>{$desc}</td><td>{$qty}</td><td>{$price}</td><td>{$total}</td></tr>";
         }
 
-        $html = "<!doctype html><html><head><meta charset='utf-8'><title>" . e($invoice->invoice_number) . "</title>"
-            . "<style>body{font-family:sans-serif;padding:32px;color:#0f172a}table{width:100%;border-collapse:collapse;margin-top:24px}th,td{border-bottom:1px solid #e2e8f0;padding:8px;text-align:left}</style></head><body>"
-            . "<h1>" . e($company->name) . "</h1>"
-            . "<h2>" . e($invoice->invoice_number) . " (" . e($invoice->status) . ")</h2>"
-            . "<p>Bill To: " . e($invoice->contact?->name ?? '') . " · Issue: " . e($invoice->issue_date->format('Y-m-d')) . " · Due: " . e($invoice->due_date->format('Y-m-d')) . "</p>"
-            . "<table><thead><tr><th>Description</th><th>Qty</th><th>Unit Price</th><th>Line Total</th></tr></thead><tbody>{$rows}</tbody></table>"
-            . "<h3>Total: " . e($invoice->currency_code) . " " . number_format((float) $invoice->grand_total, 2) . " (Due: " . number_format((float) $invoice->amount_due, 2) . ")</h3>"
-            . "</body></html>";
+        $html = "<!doctype html><html><head><meta charset='utf-8'><title>".e($invoice->invoice_number).'</title>'
+            .'<style>body{font-family:sans-serif;padding:32px;color:#0f172a}table{width:100%;border-collapse:collapse;margin-top:24px}th,td{border-bottom:1px solid #e2e8f0;padding:8px;text-align:left}</style></head><body>'
+            .'<h1>'.e($company->name).'</h1>'
+            .'<h2>'.e($invoice->invoice_number).' ('.e($invoice->status).')</h2>'
+            .'<p>Bill To: '.e($invoice->contact?->name ?? '').' · Issue: '.e($invoice->issue_date->format('Y-m-d')).' · Due: '.e($invoice->due_date->format('Y-m-d')).'</p>'
+            ."<table><thead><tr><th>Description</th><th>Qty</th><th>Unit Price</th><th>Line Total</th></tr></thead><tbody>{$rows}</tbody></table>"
+            .'<h3>Total: '.e($invoice->currency_code).' '.number_format((float) $invoice->grand_total, 2).' (Due: '.number_format((float) $invoice->amount_due, 2).')</h3>'
+            .'</body></html>';
 
         return response()->json(['data' => ['invoice_number' => $invoice->invoice_number, 'html' => $html]]);
     }

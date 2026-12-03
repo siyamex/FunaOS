@@ -14,7 +14,7 @@ class Workflow extends Model
     protected $fillable = ['tenant_id', 'company_id', 'name', 'trigger_event', 'nodes', 'version', 'is_published', 'created_by'];
 
     protected function casts(): array
-        {
+    {
         return [
             'nodes' => 'array',
             'version' => 'integer',

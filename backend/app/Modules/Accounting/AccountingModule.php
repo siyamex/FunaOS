@@ -10,7 +10,10 @@ use App\Core\Tenancy\Models\Tenant;
 
 final class AccountingModule implements ModuleInterface
 {
-    public function slug(): string { return 'accounting'; }
+    public function slug(): string
+    {
+        return 'accounting';
+    }
 
     public function manifest(): ModuleManifest
     {
@@ -35,7 +38,13 @@ final class AccountingModule implements ModuleInterface
     }
 
     public function onInstall(Tenant $tenant): void {}
+
     public function onEnable(Tenant $tenant): void {}
+
     public function onDisable(Tenant $tenant): void {}
-    public function onUninstall(Tenant $tenant, string $policy): array { return []; }
+
+    public function onUninstall(Tenant $tenant, string $policy): array
+    {
+        return [];
+    }
 }

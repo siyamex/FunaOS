@@ -12,7 +12,10 @@ final class ContactsSearchProvider implements SearchProviderInterface
 {
     public function __construct(private readonly PermissionEvaluator $permissions) {}
 
-    public function moduleSlug(): string { return 'contacts'; }
+    public function moduleSlug(): string
+    {
+        return 'contacts';
+    }
 
     public function search(string $query, User $user, ?Company $company, int $limit = 10): array
     {
@@ -20,7 +23,7 @@ final class ContactsSearchProvider implements SearchProviderInterface
             return [];
         }
 
-        $like = '%' . str_replace(['%', '_'], ['\\%', '\\_'], $query) . '%';
+        $like = '%'.str_replace(['%', '_'], ['\\%', '\\_'], $query).'%';
 
         return Contact::query()
             ->where(fn ($q) => $q->where('name', 'like', $like)->orWhere('email', 'like', $like))
@@ -30,7 +33,7 @@ final class ContactsSearchProvider implements SearchProviderInterface
                 'id' => $c->id,
                 'type' => 'contact',
                 'title' => $c->name,
-                'subtitle' => trim(($c->is_customer ? 'Customer ' : '') . ($c->is_supplier ? 'Supplier' : '') . ($c->email ? " · {$c->email}" : '')),
+                'subtitle' => trim(($c->is_customer ? 'Customer ' : '').($c->is_supplier ? 'Supplier' : '').($c->email ? " · {$c->email}" : '')),
                 'url' => '/contacts',
                 'module' => 'contacts',
                 'badge' => 'Contact',

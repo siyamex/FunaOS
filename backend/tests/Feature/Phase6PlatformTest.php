@@ -2,8 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Core\Tenancy\Models\Company;
-use App\Models\User;
 use Database\Seeders\CorePlatformSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;

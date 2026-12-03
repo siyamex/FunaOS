@@ -90,7 +90,7 @@ class ReportsController
         );
 
         $rows = $report['rows'] ?? [];
-        $filename = 'funaos-' . preg_replace('/[^a-zA-Z0-9_-]/', '_', $data['data_source']) . '.csv';
+        $filename = 'funaos-'.preg_replace('/[^a-zA-Z0-9_-]/', '_', $data['data_source']).'.csv';
         $headers = count($rows) > 0 ? array_keys($rows[0]) : [];
 
         $this->audit->record('reports.exported', 'report', $this->context->companyId(), null, [

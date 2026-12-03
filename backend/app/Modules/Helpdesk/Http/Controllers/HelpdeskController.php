@@ -109,7 +109,7 @@ class HelpdeskController
         ]);
 
         return CsvExport::streamDownload(
-            'helpdesk-tickets-' . now()->format('Y-m-d') . '.csv',
+            'helpdesk-tickets-'.now()->format('Y-m-d').'.csv',
             ['Ticket #', 'Subject', 'Priority', 'Stage', 'SLA Due At', 'Resolved At', 'SLA Breached', 'CSAT Rating', 'Created At'],
             $rows,
         );

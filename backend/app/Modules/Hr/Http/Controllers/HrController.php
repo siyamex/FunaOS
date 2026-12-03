@@ -187,7 +187,7 @@ class HrController
         $this->audit->record('hr.employees.exported', 'employee', null, null, ['row_count' => count($rows)]);
 
         return CsvExport::streamDownload(
-            'employees-' . now()->format('Y-m-d') . '.csv',
+            'employees-'.now()->format('Y-m-d').'.csv',
             ['Employee Code', 'Full Name', 'Work Email', 'Job Title', 'Employment Type', 'Hire Date', 'Base Salary', 'Currency', 'Leave Balance (Days)', 'Status'],
             $rows,
         );

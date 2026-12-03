@@ -10,7 +10,10 @@ use App\Core\Tenancy\Models\Tenant;
 
 final class ExpensesModule implements ModuleInterface
 {
-    public function slug(): string { return 'expenses'; }
+    public function slug(): string
+    {
+        return 'expenses';
+    }
 
     public function manifest(): ModuleManifest
     {
@@ -34,7 +37,13 @@ final class ExpensesModule implements ModuleInterface
     }
 
     public function onInstall(Tenant $tenant): void {}
+
     public function onEnable(Tenant $tenant): void {}
+
     public function onDisable(Tenant $tenant): void {}
-    public function onUninstall(Tenant $tenant, string $policy): array { return []; }
+
+    public function onUninstall(Tenant $tenant, string $policy): array
+    {
+        return [];
+    }
 }

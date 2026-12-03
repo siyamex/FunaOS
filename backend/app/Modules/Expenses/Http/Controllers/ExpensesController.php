@@ -164,7 +164,7 @@ class ExpensesController
         ]);
 
         return CsvExport::streamDownload(
-            'expense-claims-' . now()->format('Y-m-d') . '.csv',
+            'expense-claims-'.now()->format('Y-m-d').'.csv',
             ['Claim #', 'Expense Date', 'Category', 'Status', 'Amount', 'Currency', 'Description'],
             $rows,
         );

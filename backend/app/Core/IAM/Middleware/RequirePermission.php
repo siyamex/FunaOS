@@ -13,8 +13,7 @@ class RequirePermission
     public function __construct(
         private readonly PermissionEvaluator $evaluator,
         private readonly CompanyContext $context,
-    ) {
-    }
+    ) {}
 
     public function handle(Request $request, Closure $next, string $permission): Response
     {

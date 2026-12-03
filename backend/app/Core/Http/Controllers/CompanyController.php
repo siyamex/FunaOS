@@ -19,8 +19,7 @@ class CompanyController
         private readonly CompanyContext $context,
         private readonly AuditLogService $audit,
         private readonly PermissionEvaluator $permissions,
-    ) {
-    }
+    ) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -65,7 +64,7 @@ class CompanyController
         );
 
         return CsvExport::streamDownload(
-            'companies-directory-' . now()->format('Y-m-d') . '.csv',
+            'companies-directory-'.now()->format('Y-m-d').'.csv',
             ['Code', 'Name', 'Currency', 'Timezone', 'Country', 'Departments', 'Status'],
             $rows,
         );

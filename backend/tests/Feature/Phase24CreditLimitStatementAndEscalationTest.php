@@ -2,7 +2,6 @@
 
 namespace Tests\Feature;
 
-use App\Core\Shared\Decimal;
 use Database\Seeders\CorePlatformSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;

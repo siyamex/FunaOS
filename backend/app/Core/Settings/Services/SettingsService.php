@@ -12,9 +12,7 @@ use Illuminate\Support\Facades\Crypt;
  */
 final class SettingsService
 {
-    public function __construct(private readonly AuditLogService $audit)
-    {
-    }
+    public function __construct(private readonly AuditLogService $audit) {}
 
     public function getAllEffective(string $tenantId, ?string $companyId = null, ?string $userId = null): array
     {

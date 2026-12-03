@@ -73,7 +73,7 @@ class RunOperationalAlertsCommand extends Command
             if (count($lowStock) > 0 && Cache::add("alert:low_stock:{$company->id}:{$today}", true, now()->addHours(23))) {
                 $notifications->send(
                     recipient: $recipient,
-                    title: count($lowStock) . " Low-Stock Reorder Alert(s) in {$company->code}",
+                    title: count($lowStock)." Low-Stock Reorder Alert(s) in {$company->code}",
                     body: 'Inventory levels fell below configured reorder thresholds.',
                     type: 'inventory_alert',
                     severity: 'warning',
@@ -130,7 +130,7 @@ class RunOperationalAlertsCommand extends Command
             $audit->record('system.alerts.dispatched', 'scheduler', null, null, $counts);
         }
 
-        $this->info('Operational alerts summary: ' . json_encode($counts));
+        $this->info('Operational alerts summary: '.json_encode($counts));
 
         return self::SUCCESS;
     }

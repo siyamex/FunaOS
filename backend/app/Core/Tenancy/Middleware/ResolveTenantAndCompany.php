@@ -11,9 +11,7 @@ use Symfony\Component\HttpFoundation\Response;
 
 class ResolveTenantAndCompany
 {
-    public function __construct(private readonly CompanyContext $context)
-    {
-    }
+    public function __construct(private readonly CompanyContext $context) {}
 
     public function handle(Request $request, Closure $next): Response
     {

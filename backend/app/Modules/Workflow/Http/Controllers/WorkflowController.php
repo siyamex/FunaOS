@@ -108,7 +108,7 @@ class WorkflowController
         ]);
 
         return CsvExport::streamDownload(
-            'workflow-executions-' . now()->format('Y-m-d') . '.csv',
+            'workflow-executions-'.now()->format('Y-m-d').'.csv',
             ['Execution ID', 'Workflow', 'Trigger Event', 'Mode', 'Status', 'Idempotency Key', 'Executed At'],
             $rows,
         );

@@ -25,9 +25,7 @@ final class AuditLogService
         'authorization',
     ];
 
-    public function __construct(private readonly CompanyContext $context)
-    {
-    }
+    public function __construct(private readonly CompanyContext $context) {}
 
     public function record(
         string $event,

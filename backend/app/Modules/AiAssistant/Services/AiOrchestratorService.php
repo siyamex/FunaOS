@@ -170,7 +170,7 @@ final class AiOrchestratorService
             'tool_arguments' => $args,
             'status' => 'preview_pending_approval',
             'result_payload' => [
-                'preview' => "Pending approval to execute [{$toolName}] with arguments: " . json_encode($args),
+                'preview' => "Pending approval to execute [{$toolName}] with arguments: ".json_encode($args),
             ],
         ]);
 
@@ -212,12 +212,12 @@ final class AiOrchestratorService
             : (str_contains($lower, 'invoice') ? 'invoice.overdue' : 'manual');
 
         return [
-            'name' => 'AI Draft: ' . mb_substr($description, 0, 60),
+            'name' => 'AI Draft: '.mb_substr($description, 0, 60),
             'trigger_event' => $trigger,
             'nodes' => [
                 ['id' => 'n1', 'type' => 'condition', 'label' => 'Verify company context active', 'config' => ['field' => 'status', 'equals' => 'active']],
                 ['id' => 'n2', 'type' => 'send_notification', 'label' => 'Notify stakeholders', 'config' => ['title' => 'Workflow Triggered', 'body' => $description]],
-                ['id' => 'n3', 'type' => 'create_task', 'label' => 'Create follow-up task', 'config' => ['title' => 'Follow up: ' . mb_substr($description, 0, 50)]],
+                ['id' => 'n3', 'type' => 'create_task', 'label' => 'Create follow-up task', 'config' => ['title' => 'Follow up: '.mb_substr($description, 0, 50)]],
             ],
         ];
     }

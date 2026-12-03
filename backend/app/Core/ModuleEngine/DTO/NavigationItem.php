@@ -12,8 +12,7 @@ final readonly class NavigationItem
         public string $group = 'Workspace',
         public ?string $permission = null,
         public int $order = 100,
-    ) {
-    }
+    ) {}
 
     public function toArray(string $moduleSlug): array
     {

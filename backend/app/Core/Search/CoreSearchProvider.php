@@ -23,8 +23,7 @@ final class CoreSearchProvider implements SearchProviderInterface
     public function __construct(
         private readonly PermissionEvaluator $permissions,
         private readonly ModuleRegistry $modules,
-    ) {
-    }
+    ) {}
 
     public function moduleSlug(): string
     {
@@ -34,7 +33,7 @@ final class CoreSearchProvider implements SearchProviderInterface
     public function search(string $query, User $user, ?Company $company, int $limit = 10): array
     {
         $results = [];
-        $like = '%' . str_replace(['%', '_'], ['\\%', '\\_'], $query) . '%';
+        $like = '%'.str_replace(['%', '_'], ['\\%', '\\_'], $query).'%';
 
         if ($this->permissions->can($user, 'core.users.view', $company)) {
             $users = User::query()
@@ -132,7 +131,7 @@ final class CoreSearchProvider implements SearchProviderInterface
                     'id' => $inv->id,
                     'type' => 'invoice',
                     'title' => $inv->invoice_number,
-                    'subtitle' => strtoupper((string) $inv->invoice_type) . " • {$inv->status} • {$inv->grand_total} {$inv->currency_code}",
+                    'subtitle' => strtoupper((string) $inv->invoice_type)." • {$inv->status} • {$inv->grand_total} {$inv->currency_code}",
                     'url' => '/invoicing',
                     'module' => 'invoicing',
                     'badge' => 'Invoice',

@@ -136,7 +136,7 @@ class EducationController
         ]);
 
         return CsvExport::streamDownload(
-            strtolower($course->course_code) . '-roster-' . now()->format('Y-m-d') . '.csv',
+            strtolower($course->course_code).'-roster-'.now()->format('Y-m-d').'.csv',
             ['Course Code', 'Course Title', 'Student ID', 'Student Name', 'Status', 'Attendance %', 'Grade'],
             $rows,
         );

@@ -26,8 +26,7 @@ final readonly class ModuleManifest
         public array $settingsSchema = [],
         public array $searchProviders = [],
         public array $changelog = [],
-    ) {
-    }
+    ) {}
 
     public function toArray(): array
     {

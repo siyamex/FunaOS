@@ -10,7 +10,10 @@ use App\Core\Tenancy\Models\Tenant;
 
 final class ProjectsModule implements ModuleInterface
 {
-    public function slug(): string { return 'projects'; }
+    public function slug(): string
+    {
+        return 'projects';
+    }
 
     public function manifest(): ModuleManifest
     {
@@ -34,7 +37,13 @@ final class ProjectsModule implements ModuleInterface
     }
 
     public function onInstall(Tenant $tenant): void {}
+
     public function onEnable(Tenant $tenant): void {}
+
     public function onDisable(Tenant $tenant): void {}
-    public function onUninstall(Tenant $tenant, string $policy): array { return []; }
+
+    public function onUninstall(Tenant $tenant, string $policy): array
+    {
+        return [];
+    }
 }

@@ -123,7 +123,7 @@ class ProjectsController
         ]);
 
         return CsvExport::streamDownload(
-            strtolower($project->code) . '-timesheets-' . now()->format('Y-m-d') . '.csv',
+            strtolower($project->code).'-timesheets-'.now()->format('Y-m-d').'.csv',
             ['Work Date', 'Project Code', 'Task', 'Hours', 'Billable', 'Hourly Rate', 'Billable Value', 'Description'],
             $rows,
         );

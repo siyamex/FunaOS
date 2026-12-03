@@ -61,7 +61,7 @@ class DocumentsController
             $doc->title,
             $doc->folder,
             $doc->doc_type,
-            'v' . $doc->version,
+            'v'.$doc->version,
             $doc->status,
             $doc->file_name ?? '',
             (string) ($doc->file_size_bytes ?? 0),
@@ -74,7 +74,7 @@ class DocumentsController
         ]);
 
         return CsvExport::streamDownload(
-            'documents-index-' . now()->format('Y-m-d') . '.csv',
+            'documents-index-'.now()->format('Y-m-d').'.csv',
             ['Title', 'Folder', 'Doc Type', 'Version', 'Status', 'File Name', 'Size Bytes', 'Updated At'],
             $rows,
         );
@@ -116,7 +116,7 @@ class DocumentsController
 
         $file = $request->file('file');
         $ext = strtolower($file->getClientOriginalExtension() ?: 'bin');
-        $storedName = Str::uuid()->toString() . ".{$ext}";
+        $storedName = Str::uuid()->toString().".{$ext}";
         $path = $file->storeAs("documents/{$this->context->tenantId()}", $storedName, 'local');
 
         $doc = Document::query()->create([

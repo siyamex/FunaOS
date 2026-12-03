@@ -154,4 +154,49 @@ describe('Liquid Glass AppShell Launchpad & Colorful AppIcons', () => {
     expect(await screen.findByText('FunaOS App Launchpad')).toBeInTheDocument();
     expect(screen.getByText('Bills, payments & AR dunning')).toBeInTheDocument();
   });
+
+  it('exports notifications CSV from notification popover cleanly', async () => {
+    const user = userEvent.setup();
+    useAppStore.setState({ commandPaletteOpen: false, token: 'test-token' });
+    vi.stubGlobal('URL', {
+      ...URL,
+      createObjectURL: vi.fn(() => 'blob:notif-csv'),
+      revokeObjectURL: vi.fn(),
+    });
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.endsWith('/bootstrap')) {
+        return new Response(
+          JSON.stringify({
+            data: {
+              tenant: { id: 't1', name: 'Acme', slug: 'acme', plan: 'enterprise', status: 'active' },
+              user: { id: 'u1', name: 'Amina', email: 'admin@funaos.local', locale: 'en', timezone: 'UTC', mfa_enabled: false },
+              active_company: { id: 'c1', tenant_id: 't1', name: 'Acme HQ', code: 'ACME', currency_code: 'USD', locale: 'en', timezone: 'UTC', fiscal_year_start_month: 1, country_code: 'US', is_active: true },
+              companies: [],
+              navigation: [],
+              enabled_modules: ['core-platform'],
+              permissions: [],
+              unread_notifications: 1,
+            },
+          }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } },
+        );
+      }
+      if (url.endsWith('/notifications/export')) {
+        return new Response('ID,Title,Status\nn1,Alert,Unread', { status: 200, headers: { 'Content-Type': 'text/csv' } });
+      }
+      if (url.endsWith('/notifications')) {
+        return new Response(JSON.stringify({ data: [] }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+      }
+      return new Response(JSON.stringify({ data: {} }), { status: 200, headers: { 'Content-Type': 'application/json' } });
+    });
+
+    renderWithQuery(<AppShell />);
+    await user.click(await screen.findByRole('button', { name: /Notifications/i }));
+    await user.click(await screen.findByRole('button', { name: /Export Notifications CSV/i }));
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith('/api/v1/notifications/export', expect.anything());
+    });
+  });
 });

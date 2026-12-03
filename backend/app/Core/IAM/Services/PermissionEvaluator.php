@@ -23,9 +23,7 @@ final class PermissionEvaluator
         'all' => 4,
     ];
 
-    public function __construct(private readonly ModuleRegistry $moduleRegistry)
-    {
-    }
+    public function __construct(private readonly ModuleRegistry $moduleRegistry) {}
 
     public function can(User $user, string $permissionKey, ?Company $company = null): bool
     {

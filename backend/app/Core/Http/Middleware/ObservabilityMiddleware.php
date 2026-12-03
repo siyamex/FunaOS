@@ -74,7 +74,7 @@ class ObservabilityMiddleware
             $nowNs = (int) (microtime(true) * 1_000_000_000);
             $startUnixNs = max(0, $nowNs - ($endedNs - $startedNs));
 
-            Http::timeout(1)->post(rtrim($endpoint, '/') . '/v1/traces', [
+            Http::timeout(1)->post(rtrim($endpoint, '/').'/v1/traces', [
                 'resourceSpans' => [[
                     'resource' => [
                         'attributes' => [
@@ -85,13 +85,13 @@ class ObservabilityMiddleware
                         'spans' => [[
                             'traceId' => $traceId,
                             'spanId' => $spanId,
-                            'name' => $request->method() . ' ' . $request->path(),
+                            'name' => $request->method().' '.$request->path(),
                             'kind' => 2,
                             'startTimeUnixNano' => (string) $startUnixNs,
                             'endTimeUnixNano' => (string) $nowNs,
                             'attributes' => [
                                 ['key' => 'http.method', 'value' => ['stringValue' => $request->method()]],
-                                ['key' => 'http.target', 'value' => ['stringValue' => '/' . ltrim($request->path(), '/')]],
+                                ['key' => 'http.target', 'value' => ['stringValue' => '/'.ltrim($request->path(), '/')]],
                                 ['key' => 'http.status_code', 'value' => ['intValue' => $statusCode]],
                             ],
                         ]],

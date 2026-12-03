@@ -183,3 +183,5 @@
 - **Platform Admin CSV Exports, Website CMS Export & Reports Audit**:
   - `GET /companies/export` (streams formula-sanitized Companies & Departments CSV + `companies.exported` audit log), `GET /modules/export` (streams Module Registry CSV + `modules.registry.exported` audit log), and `GET /iam/roles/export` (streams RBAC Roles & Direct Permissions CSV + `iam.roles.exported` audit log).
   - `GET /website/export` (streams formula-sanitized Website Pages & Blog Posts CSV + `website.content.exported` audit log) + `reports.saved` and `reports.exported` audit events on `/reports` & `/reports/export`.
+- **Notifications Audit Export**:
+  - `GET /notifications/export` (streams user's notifications & deep-link URLs as formula-sanitized CSV + `notifications.exported` audit log).

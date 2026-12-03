@@ -13,7 +13,7 @@ final class CsvExport
     {
         $str = is_scalar($val) || $val === null ? (string) ($val ?? '') : (string) json_encode($val);
         if ($str !== '' && in_array($str[0], ['=', '+', '-', '@', "\t", "\r"], true)) {
-            return "'" . $str;
+            return "'".$str;
         }
 
         return $str;

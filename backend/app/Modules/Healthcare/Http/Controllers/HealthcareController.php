@@ -30,7 +30,7 @@ class HealthcareController
         $encounterQuery = HealthcareEncounter::query()->with('patient:id,mrn,full_name')->orderByDesc('created_at');
 
         if ($q !== '') {
-            $term = '%' . str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $q) . '%';
+            $term = '%'.str_replace(['\\', '%', '_'], ['\\\\', '\\%', '\\_'], $q).'%';
             $patientQuery->where(function ($sub) use ($term) {
                 $sub->where('mrn', 'like', $term)->orWhere('full_name', 'like', $term);
             });
@@ -146,7 +146,7 @@ class HealthcareController
         ]);
 
         return CsvExport::streamDownload(
-            'healthcare-encounters-' . now()->format('Y-m-d') . '.csv',
+            'healthcare-encounters-'.now()->format('Y-m-d').'.csv',
             ['Scheduled At', 'MRN', 'Patient Name', 'Type', 'Clinician', 'Status', 'Diagnosis Code', 'Chief Complaint'],
             $rows,
         );

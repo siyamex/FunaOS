@@ -89,7 +89,7 @@ class AccountingController
         ]);
 
         return CsvExport::streamDownload(
-            'trial-balance-' . now()->format('Y-m-d') . '.csv',
+            'trial-balance-'.now()->format('Y-m-d').'.csv',
             ['Account Code', 'Account Name', 'Type', 'Debit', 'Credit', 'Net Balance'],
             $rows,
         );

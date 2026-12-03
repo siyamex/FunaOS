@@ -83,9 +83,9 @@ class Phase41WorkflowAndDataImportTest extends TestCase
         $token = $this->adminToken();
 
         $csvInput = "Partner Name,Email,Phone\n"
-            . "Northstar Duplicate,procurement@northstar.example,+1-555-0001\n"
-            . "=ImportCo,sales@importco.example,+960-330-2211\n"
-            . ",missing-name@example.test,+1-555-9999\n";
+            ."Northstar Duplicate,procurement@northstar.example,+1-555-0001\n"
+            ."=ImportCo,sales@importco.example,+960-330-2211\n"
+            .",missing-name@example.test,+1-555-9999\n";
 
         $batch = $this->withToken($token)->postJson('/api/v1/data-import/preview', [
             'entity_type' => 'contacts',

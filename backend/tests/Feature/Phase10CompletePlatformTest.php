@@ -169,7 +169,7 @@ class Phase10CompletePlatformTest extends TestCase
             ->assertJsonPath('data.run_number', $run['run_number']);
 
         // Expanded universal search locates invoice and employee
-        $invSearch = $this->withToken($token)->getJson('/api/v1/search?q=' . urlencode($inv['invoice_number']))->assertOk()->json('data');
+        $invSearch = $this->withToken($token)->getJson('/api/v1/search?q='.urlencode($inv['invoice_number']))->assertOk()->json('data');
         $this->assertTrue(collect($invSearch)->contains(fn ($r) => $r['type'] === 'invoice' && $r['id'] === $inv['id']));
 
         $empSearch = $this->withToken($token)->getJson('/api/v1/search?q=Zayd')->assertOk()->json('data');

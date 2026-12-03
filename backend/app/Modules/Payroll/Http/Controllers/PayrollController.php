@@ -77,12 +77,12 @@ class PayrollController
             $rows .= "<tr><td>{$emp}</td><td>{$gross}</td><td>{$net}</td></tr>";
         }
 
-        $html = "<!doctype html><html><head><meta charset='utf-8'><title>" . e($run->run_number) . "</title>"
-            . "<style>body{font-family:sans-serif;padding:32px}table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #e2e8f0;padding:8px;text-align:left}</style></head><body>"
-            . "<h1>" . e($company->name) . " — Payslip Batch " . e($run->run_number) . "</h1>"
-            . "<p>Period: " . e($run->period_start->format('Y-m-d')) . " to " . e($run->period_end->format('Y-m-d')) . "</p>"
-            . "<table><thead><tr><th>Employee</th><th>Gross Pay</th><th>Net Pay</th></tr></thead><tbody>{$rows}</tbody></table>"
-            . "</body></html>";
+        $html = "<!doctype html><html><head><meta charset='utf-8'><title>".e($run->run_number).'</title>'
+            .'<style>body{font-family:sans-serif;padding:32px}table{width:100%;border-collapse:collapse}th,td{border-bottom:1px solid #e2e8f0;padding:8px;text-align:left}</style></head><body>'
+            .'<h1>'.e($company->name).' — Payslip Batch '.e($run->run_number).'</h1>'
+            .'<p>Period: '.e($run->period_start->format('Y-m-d')).' to '.e($run->period_end->format('Y-m-d')).'</p>'
+            ."<table><thead><tr><th>Employee</th><th>Gross Pay</th><th>Net Pay</th></tr></thead><tbody>{$rows}</tbody></table>"
+            .'</body></html>';
 
         return response()->json(['data' => ['run_number' => $run->run_number, 'html' => $html]]);
     }
@@ -126,7 +126,7 @@ class PayrollController
             'payslip_count' => count($rows),
         ]);
 
-        $filename = 'payroll-' . preg_replace('/[^a-zA-Z0-9_-]/', '_', $run->run_number) . '-disbursement.csv';
+        $filename = 'payroll-'.preg_replace('/[^a-zA-Z0-9_-]/', '_', $run->run_number).'-disbursement.csv';
 
         return CsvExport::streamDownload($filename, $headers, $rows);
     }

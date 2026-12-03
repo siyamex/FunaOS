@@ -34,8 +34,7 @@ class BootstrapController
         private readonly SystemHealthService $health,
         private readonly AccountingService $accounting,
         private readonly InventoryService $inventory,
-    ) {
-    }
+    ) {}
 
     public function bootstrap(Request $request): JsonResponse
     {

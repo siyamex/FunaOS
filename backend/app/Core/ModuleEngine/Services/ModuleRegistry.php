@@ -2,6 +2,7 @@
 
 namespace App\Core\ModuleEngine\Services;
 
+use App\Core\IAM\Models\Permission;
 use App\Core\ModuleEngine\Contracts\ModuleInterface;
 use App\Core\ModuleEngine\Models\Module;
 use App\Core\ModuleEngine\Models\TenantModule;
@@ -69,7 +70,7 @@ final class ModuleRegistry
             );
 
             foreach ($manifest->permissions as $perm) {
-                \App\Core\IAM\Models\Permission::query()->updateOrCreate(
+                Permission::query()->updateOrCreate(
                     ['key' => $perm->key],
                     [
                         'module_slug' => $manifest->slug,

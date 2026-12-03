@@ -49,17 +49,11 @@ final class CoreIamModule implements ModuleInterface
         );
     }
 
-    public function onInstall(Tenant $tenant): void
-    {
-    }
+    public function onInstall(Tenant $tenant): void {}
 
-    public function onEnable(Tenant $tenant): void
-    {
-    }
+    public function onEnable(Tenant $tenant): void {}
 
-    public function onDisable(Tenant $tenant): void
-    {
-    }
+    public function onDisable(Tenant $tenant): void {}
 
     public function onUninstall(Tenant $tenant, string $policy): array
     {

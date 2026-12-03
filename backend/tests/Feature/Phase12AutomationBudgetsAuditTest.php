@@ -5,7 +5,6 @@ namespace Tests\Feature;
 use App\Core\Audit\Services\AuditLogService;
 use App\Core\Shared\Decimal;
 use App\Models\User;
-use App\Modules\Invoicing\Models\Invoice;
 use Database\Seeders\CorePlatformSeeder;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;

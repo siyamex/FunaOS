@@ -56,7 +56,7 @@ final class Decimal
     {
         $normalized = self::normalize($value);
         $sign = str_starts_with($normalized, '-') ? '-1' : '1';
-        $factor = '0.' . str_repeat('0', $precision) . '5';
+        $factor = '0.'.str_repeat('0', $precision).'5';
         $adjusted = bcadd($normalized, bcmul($sign, $factor, self::SCALE), self::SCALE);
 
         return bcadd($adjusted, '0', $precision);

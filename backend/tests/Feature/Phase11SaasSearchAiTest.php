@@ -103,7 +103,7 @@ class Phase11SaasSearchAiTest extends TestCase
             ['Marine Ecology', 'course'],
             ['Nadia Clinic', 'patient'],
         ] as [$q, $expectedType]) {
-            $hits = $this->withToken($token)->getJson('/api/v1/search?q=' . urlencode($q))->assertOk()->json('data');
+            $hits = $this->withToken($token)->getJson('/api/v1/search?q='.urlencode($q))->assertOk()->json('data');
             $this->assertTrue(
                 collect($hits)->contains(fn ($r) => $r['type'] === $expectedType),
                 "Expected search type {$expectedType} for query {$q}",

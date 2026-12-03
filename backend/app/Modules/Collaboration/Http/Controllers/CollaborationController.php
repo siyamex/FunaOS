@@ -82,7 +82,7 @@ class CollaborationController
 
         $rows = $channel->messages->sortBy('created_at')->map(fn (ChannelMessage $m) => [
             $m->id,
-            '#' . $channel->name,
+            '#'.$channel->name,
             $m->author?->name ?? 'User',
             $m->author?->email ?? '',
             $m->body,
@@ -95,7 +95,7 @@ class CollaborationController
         ]);
 
         return CsvExport::streamDownload(
-            "channel-{$channel->name}-" . now()->format('Y-m-d') . '.csv',
+            "channel-{$channel->name}-".now()->format('Y-m-d').'.csv',
             ['Message ID', 'Channel', 'Author', 'Author Email', 'Message', 'Posted At'],
             $rows,
         );

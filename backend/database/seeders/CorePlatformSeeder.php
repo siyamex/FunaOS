@@ -16,6 +16,7 @@ use App\Core\Tenancy\Models\Tenant;
 use App\Models\User;
 use App\Modules\Accounting\Services\AccountingService;
 use App\Modules\Contacts\Models\Contact;
+use App\Modules\Inventory\Models\StockQuant;
 use App\Modules\Inventory\Services\InventoryService;
 use App\Modules\Products\Models\Product;
 use Illuminate\Database\Seeder;
@@ -229,7 +230,7 @@ class CorePlatformSeeder extends Seeder
             ],
         );
 
-        if ($inventory->reorderProposals($hq->id) !== [] || \App\Modules\Inventory\Models\StockQuant::query()->withoutGlobalScopes()->where('product_id', $laptop->id)->count() === 0) {
+        if ($inventory->reorderProposals($hq->id) !== [] || StockQuant::query()->withoutGlobalScopes()->where('product_id', $laptop->id)->count() === 0) {
             $inventory->recordMove(
                 product: $laptop,
                 warehouse: $whHq,

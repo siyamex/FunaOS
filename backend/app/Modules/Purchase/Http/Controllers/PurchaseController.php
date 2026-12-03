@@ -8,6 +8,8 @@ use App\Core\Shared\CsvExport;
 use App\Core\Shared\Decimal;
 use App\Core\Shared\Exceptions\DomainException;
 use App\Core\Tenancy\CompanyContext;
+use App\Core\Tenancy\Models\Company;
+use App\Models\User;
 use App\Modules\Contacts\Models\Contact;
 use App\Modules\Inventory\Models\Warehouse;
 use App\Modules\Inventory\Services\InventoryService;
@@ -134,11 +136,11 @@ class PurchaseController
      * @param  array<int, array{product_id: string, quantity: string|float|int, unit_cost?: string|float|int|null}>  $lines
      */
     private function createOrderInternal(
-        \App\Core\Tenancy\Models\Company $company,
+        Company $company,
         Contact $supplier,
         Warehouse $warehouse,
         array $lines,
-        \App\Models\User $actor,
+        User $actor,
         ?string $orderDate = null,
         ?string $expectedDate = null,
         ?string $notes = null,
@@ -262,7 +264,7 @@ class PurchaseController
         ]);
 
         return CsvExport::streamDownload(
-            'purchase-orders-' . now()->format('Y-m-d') . '.csv',
+            'purchase-orders-'.now()->format('Y-m-d').'.csv',
             ['PO #', 'Supplier', 'Order Date', 'Expected Date', 'Status', 'Currency', 'Subtotal', 'Tax Total', 'Grand Total', 'Lines'],
             $rows,
         );
@@ -463,7 +465,7 @@ class PurchaseController
             $memo = $data['notes'] ?? 'Returned to vendor';
             $po->update([
                 'status' => 'cancelled',
-                'notes' => trim(($po->notes ? $po->notes . ' | ' : '') . $memo),
+                'notes' => trim(($po->notes ? $po->notes.' | ' : '').$memo),
             ]);
 
             $issueDebit = (bool) ($data['issue_debit_note'] ?? true);

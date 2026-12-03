@@ -10,9 +10,7 @@ use App\Core\Shared\Exceptions\DomainException;
  */
 final class PasswordPolicyService
 {
-    public function __construct(private readonly SettingsService $settings)
-    {
-    }
+    public function __construct(private readonly SettingsService $settings) {}
 
     /**
      * @return array{min_length: int, require_uppercase: bool, require_number: bool, require_special: bool}
@@ -50,7 +48,7 @@ final class PasswordPolicyService
 
         if ($violations !== []) {
             throw new DomainException(
-                'Password does not satisfy tenant security policy: ' . implode(' ', $violations),
+                'Password does not satisfy tenant security policy: '.implode(' ', $violations),
                 'PASSWORD_POLICY_VIOLATION',
                 422,
                 ['violations' => $violations, 'policy' => $policy],

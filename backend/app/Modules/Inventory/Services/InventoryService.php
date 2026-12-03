@@ -20,8 +20,7 @@ final class InventoryService
     public function __construct(
         private readonly CompanyContext $context,
         private readonly AuditLogService $audit,
-    ) {
-    }
+    ) {}
 
     public function ensureDefaultWarehouse(Company $company): Warehouse
     {
@@ -186,7 +185,7 @@ final class InventoryService
         $loc = $this->defaultLocation($warehouse);
         $qty = Decimal::normalize($quantity);
 
-        DB::transaction(function () use ($product, $warehouse, $loc, $qty) {
+        DB::transaction(function () use ($product, $loc, $qty) {
             $quant = StockQuant::query()
                 ->withoutGlobalScopes()
                 ->where('location_id', $loc->id)
@@ -270,7 +269,7 @@ final class InventoryService
             throw new DomainException('Transfer quantity must be greater than zero.', 'INVALID_TRANSFER_QTY', 422);
         }
 
-        $reference = 'TRF-' . now()->format('YmdHis');
+        $reference = 'TRF-'.now()->format('YmdHis');
         $memo = $notes ?: "Transfer {$fromWarehouse->code} -> {$toWarehouse->code}";
 
         return DB::transaction(function () use ($product, $fromWarehouse, $toWarehouse, $qty, $lotSerial, $reference, $memo, $actor) {
@@ -359,7 +358,7 @@ final class InventoryService
         ?User $actor = null,
     ): array {
         $loc = $this->defaultLocation($warehouse);
-        $reference = 'CC-' . now()->format('YmdHis');
+        $reference = 'CC-'.now()->format('YmdHis');
 
         return DB::transaction(function () use ($company, $warehouse, $loc, $counts, $notes, $actor, $reference) {
             $variances = [];

@@ -91,7 +91,7 @@ class Phase44DocumentsAndWebhooksTest extends TestCase
         $this->assertTrue($ping['delivered']);
 
         Http::assertSent(function ($request) {
-            $expected = 'sha256=' . hash_hmac('sha256', $request->body(), 'rotated-secret-value-9999');
+            $expected = 'sha256='.hash_hmac('sha256', $request->body(), 'rotated-secret-value-9999');
 
             return $request->header('X-FunaOS-Signature')[0] === $expected;
         });

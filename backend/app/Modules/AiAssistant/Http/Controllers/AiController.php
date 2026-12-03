@@ -68,7 +68,7 @@ class AiController
         ]);
 
         return CsvExport::streamDownload(
-            'ai-action-logs-' . now()->format('Y-m-d') . '.csv',
+            'ai-action-logs-'.now()->format('Y-m-d').'.csv',
             ['Log ID', 'Prompt', 'Tool Name', 'Risk Tier', 'Status', 'Executed At'],
             $rows,
         );

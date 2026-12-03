@@ -18,8 +18,7 @@ final class ModuleManager
     public function __construct(
         private readonly ModuleRegistry $registry,
         private readonly AuditLogService $audit,
-    ) {
-    }
+    ) {}
 
     public function listForTenant(Tenant $tenant): array
     {
@@ -178,7 +177,7 @@ final class ModuleManager
         $activeDependents = $this->activeDependentsFor($tenant->id, $slug);
         if ($activeDependents !== []) {
             throw new DomainException(
-                "Cannot disable [{$slug}] while enabled modules depend on it: " . implode(', ', $activeDependents),
+                "Cannot disable [{$slug}] while enabled modules depend on it: ".implode(', ', $activeDependents),
                 'MODULE_HAS_DEPENDENTS',
                 422,
                 ['dependents' => $activeDependents],
@@ -227,6 +226,7 @@ final class ModuleManager
         foreach ($manifest->settingsSchema as $key => $schema) {
             if (! array_key_exists($key, $config)) {
                 $validated[$key] = $record->config[$key] ?? ($schema['default'] ?? null);
+
                 continue;
             }
             $validated[$key] = match ($schema['type'] ?? 'string') {
@@ -278,7 +278,7 @@ final class ModuleManager
         $installedDependents = $this->installedDependentsFor($tenant->id, $slug);
         if ($installedDependents !== []) {
             throw new DomainException(
-                "Cannot uninstall [{$slug}] while dependent modules are installed: " . implode(', ', $installedDependents),
+                "Cannot uninstall [{$slug}] while dependent modules are installed: ".implode(', ', $installedDependents),
                 'MODULE_HAS_DEPENDENTS',
                 422,
                 ['dependents' => $installedDependents],

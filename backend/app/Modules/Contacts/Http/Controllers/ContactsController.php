@@ -68,7 +68,7 @@ class ContactsController
         ]);
 
         return CsvExport::streamDownload(
-            'contacts-' . now()->format('Y-m-d') . '.csv',
+            'contacts-'.now()->format('Y-m-d').'.csv',
             ['Name', 'Type', 'Customer', 'Supplier', 'Email', 'Phone', 'Currency', 'Payment Terms Days', 'Credit Limit'],
             $rows,
         );

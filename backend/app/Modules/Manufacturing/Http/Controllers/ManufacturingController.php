@@ -184,7 +184,7 @@ class ManufacturingController
         ]);
 
         return CsvExport::streamDownload(
-            'manufacturing-orders-' . now()->format('Y-m-d') . '.csv',
+            'manufacturing-orders-'.now()->format('Y-m-d').'.csv',
             ['MO #', 'Product SKU', 'Product Name', 'BOM Code', 'Status', 'Qty To Produce', 'Qty Produced', 'Completed At'],
             $rows,
         );

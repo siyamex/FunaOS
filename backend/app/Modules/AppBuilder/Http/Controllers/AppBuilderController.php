@@ -127,7 +127,7 @@ class AppBuilderController
         ]);
 
         return CsvExport::streamDownload(
-            $app->slug . '-records-' . now()->format('Y-m-d') . '.csv',
+            $app->slug.'-records-'.now()->format('Y-m-d').'.csv',
             $headers,
             $rows,
         );

@@ -10,8 +10,7 @@ final readonly class PermissionDefinition
         public string $action,
         public string $description,
         public array $availableScopes = ['own', 'department', 'company', 'all'],
-    ) {
-    }
+    ) {}
 
     public function toArray(): array
     {

@@ -12,7 +12,10 @@ final class ProductsSearchProvider implements SearchProviderInterface
 {
     public function __construct(private readonly PermissionEvaluator $permissions) {}
 
-    public function moduleSlug(): string { return 'products'; }
+    public function moduleSlug(): string
+    {
+        return 'products';
+    }
 
     public function search(string $query, User $user, ?Company $company, int $limit = 10): array
     {
@@ -20,7 +23,7 @@ final class ProductsSearchProvider implements SearchProviderInterface
             return [];
         }
 
-        $like = '%' . str_replace(['%', '_'], ['\\%', '\\_'], $query) . '%';
+        $like = '%'.str_replace(['%', '_'], ['\\%', '\\_'], $query).'%';
 
         return Product::query()
             ->where(fn ($q) => $q->where('name', 'like', $like)->orWhere('sku', 'like', $like))

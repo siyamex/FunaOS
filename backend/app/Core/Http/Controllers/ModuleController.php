@@ -16,8 +16,7 @@ class ModuleController
         private readonly ModuleManager $manager,
         private readonly CompanyContext $context,
         private readonly AuditLogService $audit,
-    ) {
-    }
+    ) {}
 
     public function index(): JsonResponse
     {
@@ -49,7 +48,7 @@ class ModuleController
         );
 
         return CsvExport::streamDownload(
-            'funaos-modules-' . now()->format('Y-m-d') . '.csv',
+            'funaos-modules-'.now()->format('Y-m-d').'.csv',
             ['Slug', 'Name', 'Category', 'Version', 'Core', 'Status', 'Dependencies'],
             $rows,
         );

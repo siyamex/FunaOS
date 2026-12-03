@@ -38,7 +38,13 @@ final class ContactsModule implements ModuleInterface
     }
 
     public function onInstall(Tenant $tenant): void {}
+
     public function onEnable(Tenant $tenant): void {}
+
     public function onDisable(Tenant $tenant): void {}
-    public function onUninstall(Tenant $tenant, string $policy): array { return []; }
+
+    public function onUninstall(Tenant $tenant, string $policy): array
+    {
+        return [];
+    }
 }

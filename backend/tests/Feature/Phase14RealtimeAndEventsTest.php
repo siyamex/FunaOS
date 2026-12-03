@@ -51,7 +51,8 @@ class Phase14RealtimeAndEventsTest extends TestCase
 
     public function test_websocket_channel_authorization_enforces_user_and_tenant_isolation(): void
     {
-        Broadcast::extend('test_ws', fn () => new class extends Broadcaster {
+        Broadcast::extend('test_ws', fn () => new class extends Broadcaster
+        {
             public function auth($request)
             {
                 $channel = Str::after((string) $request->input('channel_name'), 'private-');
@@ -61,7 +62,7 @@ class Phase14RealtimeAndEventsTest extends TestCase
 
             public function validAuthenticationResponse($request, $result)
             {
-                return response()->json(['auth' => 'verified:' . $request->input('channel_name')]);
+                return response()->json(['auth' => 'verified:'.$request->input('channel_name')]);
             }
 
             public function broadcast(array $channels, $event, array $payload = []) {}

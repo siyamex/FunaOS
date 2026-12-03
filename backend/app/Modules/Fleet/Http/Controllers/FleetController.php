@@ -127,7 +127,7 @@ class FleetController
         ]);
 
         return CsvExport::streamDownload(
-            'fleet-vehicles-' . now()->format('Y-m-d') . '.csv',
+            'fleet-vehicles-'.now()->format('Y-m-d').'.csv',
             ['Plate Number', 'Model', 'Status', 'Odometer (km)', 'Maintenance Logs', 'Total Maintenance Cost'],
             $rows,
         );

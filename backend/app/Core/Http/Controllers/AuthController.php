@@ -26,8 +26,7 @@ class AuthController
         private readonly CompanyContext $context,
         private readonly SettingsService $settings,
         private readonly PasswordPolicyService $passwordPolicy,
-    ) {
-    }
+    ) {}
 
     public function login(Request $request): JsonResponse
     {

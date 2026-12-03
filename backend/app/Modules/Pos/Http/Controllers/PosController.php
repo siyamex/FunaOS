@@ -125,9 +125,9 @@ class PosController
             'Z-REPORT',
             "Cash {$summary['cash_sales']} / Card {$summary['card_sales']}",
             "Expected Cash: {$summary['expected_cash']}",
-            "Closing: " . ($summary['closing_cash'] ?? 'open'),
+            'Closing: '.($summary['closing_cash'] ?? 'open'),
             $summary['total_sales'],
-            "Variance: " . ($summary['cash_variance'] ?? '0.00'),
+            'Variance: '.($summary['cash_variance'] ?? '0.00'),
             $shift->terminal_code,
         ];
 
@@ -137,7 +137,7 @@ class PosController
         ]);
 
         return CsvExport::streamDownload(
-            strtolower($shift->terminal_code) . '-z-report-' . now()->format('Y-m-d') . '.csv',
+            strtolower($shift->terminal_code).'-z-report-'.now()->format('Y-m-d').'.csv',
             ['Receipt #', 'Payment Method', 'Subtotal', 'Tax Total', 'Grand Total', 'Status', 'Timestamp'],
             $rows,
         );

@@ -17,8 +17,7 @@ class SettingsController
         private readonly SettingsService $settings,
         private readonly CompanyContext $context,
         private readonly AuditLogService $audit,
-    ) {
-    }
+    ) {}
 
     public function index(Request $request): JsonResponse
     {
@@ -70,7 +69,7 @@ class SettingsController
         );
 
         return CsvExport::streamDownload(
-            'effective-settings-' . now()->format('Y-m-d') . '.csv',
+            'effective-settings-'.now()->format('Y-m-d').'.csv',
             ['Group', 'Key', 'Scope', 'Encrypted', 'Effective Value'],
             $rows,
         );

@@ -9,7 +9,7 @@ class TotpServiceTest extends TestCase
 {
     public function test_generates_and_verifies_rfc6238_totp_codes(): void
     {
-        $totp = new TotpService();
+        $totp = new TotpService;
         $secret = $totp->generateSecret();
         $now = 1764576000;
         $slice = (int) floor($now / 30);

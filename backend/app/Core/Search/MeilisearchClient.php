@@ -27,7 +27,7 @@ final class MeilisearchClient
             if (filled(config('services.meilisearch.key'))) {
                 $req = $req->withToken((string) config('services.meilisearch.key'));
             }
-            $resp = $req->post(rtrim((string) $host, '/') . "/indexes/{$index}/documents", [$document]);
+            $resp = $req->post(rtrim((string) $host, '/')."/indexes/{$index}/documents", [$document]);
 
             return $resp->successful();
         } catch (\Throwable) {
@@ -50,10 +50,10 @@ final class MeilisearchClient
             if (filled(config('services.meilisearch.key'))) {
                 $req = $req->withToken((string) config('services.meilisearch.key'));
             }
-            $resp = $req->post(rtrim((string) $host, '/') . "/indexes/{$index}/search", [
+            $resp = $req->post(rtrim((string) $host, '/')."/indexes/{$index}/search", [
                 'q' => $query,
                 'limit' => $limit,
-                'filter' => 'tenant_id = "' . addslashes($tenantId) . '"',
+                'filter' => 'tenant_id = "'.addslashes($tenantId).'"',
             ]);
 
             if (! $resp->successful()) {

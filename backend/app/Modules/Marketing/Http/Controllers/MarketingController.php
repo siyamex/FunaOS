@@ -107,7 +107,7 @@ class MarketingController
         ]);
 
         return CsvExport::streamDownload(
-            'marketing-list-' . now()->format('Y-m-d') . '.csv',
+            'marketing-list-'.now()->format('Y-m-d').'.csv',
             ['Email', 'Full Name', 'Consent Status', 'Unsubscribed At', 'Subscribed At'],
             $rows,
         );

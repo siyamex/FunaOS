@@ -172,7 +172,7 @@ class GrantsController
         ]);
 
         return CsvExport::streamDownload(
-            'grants-donor-report-' . now()->format('Y-m-d') . '.csv',
+            'grants-donor-report-'.now()->format('Y-m-d').'.csv',
             ['Grant Code', 'Title', 'Donor', 'Restriction', 'Status', 'Currency', 'Total Awarded', 'Total Disbursed', 'Remaining Balance', 'Utilization %'],
             $rows,
         );

@@ -8,13 +8,13 @@ use App\Core\Shared\CsvExport;
 use App\Core\Shared\Decimal;
 use App\Core\Shared\Exceptions\DomainException;
 use App\Core\Tenancy\CompanyContext;
+use App\Models\User;
 use App\Modules\Contacts\Models\Contact;
 use App\Modules\Inventory\Models\Warehouse;
 use App\Modules\Inventory\Services\InventoryService;
 use App\Modules\Invoicing\Models\Invoice;
 use App\Modules\Invoicing\Models\InvoiceLine;
 use App\Modules\Invoicing\Services\InvoiceService;
-use App\Modules\Products\Models\Product;
 use App\Modules\Sales\Models\SalesOrder;
 use App\Modules\Sales\Models\SalesOrderLine;
 use App\Modules\Sales\Models\SalesSubscription;
@@ -155,9 +155,9 @@ class SalesController
         ]);
 
         $order = SalesOrder::query()->with('lines.product')->findOrFail($id);
-        $noteLine = 'Electronically accepted by ' . $data['accepted_by']
-            . ($data['acceptance_note'] ? " ({$data['acceptance_note']})" : '')
-            . ' at ' . now()->toIso8601String();
+        $noteLine = 'Electronically accepted by '.$data['accepted_by']
+            .($data['acceptance_note'] ? " ({$data['acceptance_note']})" : '')
+            .' at '.now()->toIso8601String();
 
         $confirmed = $this->confirmOrderInternal($order, $request->user(), $noteLine);
 
@@ -172,7 +172,7 @@ class SalesController
         return response()->json(['data' => $confirmed]);
     }
 
-    private function confirmOrderInternal(SalesOrder $order, ?\App\Models\User $actor, ?string $acceptanceNote = null): SalesOrder
+    private function confirmOrderInternal(SalesOrder $order, ?User $actor, ?string $acceptanceNote = null): SalesOrder
     {
         if (! in_array($order->status, ['draft', 'sent', 'approved'], true)) {
             throw new DomainException('Only draft/sent quotations can be confirmed.', 'INVALID_ORDER_STATE', 422);
@@ -212,7 +212,7 @@ class SalesController
             }
 
             $notes = $acceptanceNote
-                ? trim(($order->notes ? $order->notes . "\n" : '') . $acceptanceNote)
+                ? trim(($order->notes ? $order->notes."\n" : '').$acceptanceNote)
                 : $order->notes;
 
             $order->update([
@@ -359,7 +359,7 @@ class SalesController
 
         $rows = $orders->map(fn (SalesOrder $o) => [
             $o->order_number,
-            'v' . ($o->version ?? 1),
+            'v'.($o->version ?? 1),
             $o->contact?->name ?? '',
             $o->order_date?->toDateString() ?? '',
             $o->status,
@@ -375,7 +375,7 @@ class SalesController
         ]);
 
         return CsvExport::streamDownload(
-            'sales-orders-' . now()->format('Y-m-d') . '.csv',
+            'sales-orders-'.now()->format('Y-m-d').'.csv',
             ['Order #', 'Version', 'Customer', 'Order Date', 'Status', 'Currency', 'Subtotal', 'Tax Total', 'Grand Total', 'Lines'],
             $rows,
         );
@@ -484,7 +484,7 @@ class SalesController
             $memo = $data['notes'] ?? 'Customer RMA return';
             $order->update([
                 'status' => 'cancelled',
-                'notes' => trim(($order->notes ? $order->notes . ' | ' : '') . $memo),
+                'notes' => trim(($order->notes ? $order->notes.' | ' : '').$memo),
             ]);
 
             $issueCredit = (bool) ($data['issue_credit_note'] ?? true);

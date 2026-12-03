@@ -132,7 +132,7 @@ class PortalController
         ]);
 
         return CsvExport::streamDownload(
-            'partner-portal-statement-' . now()->format('Y-m-d') . '.csv',
+            'partner-portal-statement-'.now()->format('Y-m-d').'.csv',
             ['Partner', 'Category', 'Reference #', 'Status', 'Date', 'Amount / Priority', 'Balance Due / Subject'],
             $rows,
         );

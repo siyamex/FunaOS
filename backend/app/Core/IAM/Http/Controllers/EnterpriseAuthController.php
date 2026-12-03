@@ -164,7 +164,7 @@ class EnterpriseAuthController
         ]);
 
         $sso = SsoProvider::query()->where('is_active', true)->findOrFail($id);
-        $redirectUri = $data['redirect_uri'] ?? (rtrim((string) config('app.url'), '/') . "/api/v1/auth/sso/{$sso->id}/callback");
+        $redirectUri = $data['redirect_uri'] ?? (rtrim((string) config('app.url'), '/')."/api/v1/auth/sso/{$sso->id}/callback");
         $state = Str::random(40);
 
         Cache::put("sso_state:{$state}", [
@@ -200,7 +200,7 @@ class EnterpriseAuthController
 
         return response()->json([
             'data' => [
-                'authorize_url' => $authEndpoint . (str_contains($authEndpoint, '?') ? '&' : '?') . $query,
+                'authorize_url' => $authEndpoint.(str_contains($authEndpoint, '?') ? '&' : '?').$query,
                 'state' => $state,
                 'provider' => ['id' => $sso->id, 'name' => $sso->name, 'protocol' => $sso->protocol],
             ],
@@ -291,7 +291,7 @@ class EnterpriseAuthController
             ]);
         }
 
-        $token = $user->createToken('sso-' . $sso->protocol)->plainTextToken;
+        $token = $user->createToken('sso-'.$sso->protocol)->plainTextToken;
         $this->audit->record('auth.sso.login', 'user', $user->id, null, ['provider_id' => $sso->id], [], $sso->tenant_id, null, $user, $request);
 
         return response()->json([

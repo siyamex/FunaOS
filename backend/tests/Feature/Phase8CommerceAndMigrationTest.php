@@ -66,9 +66,9 @@ class Phase8CommerceAndMigrationTest extends TestCase
         ])->json('data.token');
 
         $csv = "Partner Name,Email,Phone\n"
-            . "Northstar Duplicate,procurement@northstar.example,+1-555-0001\n"
-            . "Coral Islands Trading,sales@coralislands.example,+960-330-1122\n"
-            . ",missing@name.example,+1-555-9999\n";
+            ."Northstar Duplicate,procurement@northstar.example,+1-555-0001\n"
+            ."Coral Islands Trading,sales@coralislands.example,+960-330-1122\n"
+            .",missing@name.example,+1-555-9999\n";
 
         $batch = $this->withToken($token)->postJson('/api/v1/data-import/preview', [
             'entity_type' => 'contacts',

@@ -118,7 +118,7 @@ class CrmController
         ]);
 
         return CsvExport::streamDownload(
-            'crm-pipeline-' . now()->format('Y-m-d') . '.csv',
+            'crm-pipeline-'.now()->format('Y-m-d').'.csv',
             ['Title', 'Type', 'Contact', 'Email', 'Stage', 'Status', 'Expected Revenue', 'Probability %', 'Weighted Forecast', 'Score', 'Lost Reason'],
             $rows,
         );
@@ -234,7 +234,7 @@ class CrmController
             $contact = Contact::query()->findOrFail($lead->contact_id);
         } else {
             $contact = Contact::query()->firstOrCreate(
-                ['email' => $lead->email ?: ('lead-' . substr($lead->id, 0, 8) . '@crm.local')],
+                ['email' => $lead->email ?: ('lead-'.substr($lead->id, 0, 8).'@crm.local')],
                 [
                     'type' => 'company',
                     'is_customer' => true,

@@ -54,7 +54,7 @@ class SecurityHardeningTest extends TestCase
         ])->json('data.token');
 
         $this->withToken($adminToken)
-            ->getJson('/api/v1/search?q=' . urlencode("' OR 1=1; DROP TABLE users;--"))
+            ->getJson('/api/v1/search?q='.urlencode("' OR 1=1; DROP TABLE users;--"))
             ->assertOk()
             ->assertJsonPath('data', []);
     }

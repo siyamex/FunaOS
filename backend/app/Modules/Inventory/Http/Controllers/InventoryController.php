@@ -83,7 +83,7 @@ class InventoryController
             warehouse: $warehouse,
             moveType: 'adjustment',
             quantityDelta: (string) $data['quantity_delta'],
-            reference: 'ADJ-' . now()->format('YmdHis'),
+            reference: 'ADJ-'.now()->format('YmdHis'),
             unitCost: $product->cost_price,
             lotSerial: $data['lot_serial'] ?? '',
             notes: $data['notes'] ?? 'Manual inventory adjustment',
@@ -199,7 +199,7 @@ class InventoryController
         ]);
 
         return CsvExport::streamDownload(
-            'stock-ledger-' . now()->format('Y-m-d') . '.csv',
+            'stock-ledger-'.now()->format('Y-m-d').'.csv',
             ['Timestamp', 'Reference', 'Move Type', 'Product SKU', 'Product Name', 'Warehouse', 'Lot / Serial', 'Quantity Delta', 'Unit Cost', 'Line Value', 'Notes'],
             $rows,
         );
