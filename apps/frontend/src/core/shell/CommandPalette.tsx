@@ -5,6 +5,7 @@ import { ArrowRight, Building2, Command, Search } from 'lucide-react';
 import { Dialog, DialogContent } from '@/components/ui/Dialog';
 import { Badge } from '@/components/ui/Badge';
 import { AppIcon, getAppVisualMeta } from './IconMap';
+import { QUICK_CREATE_ACTIONS } from './quickActions';
 import { apiRequest } from '@/lib/api';
 import { useAppStore } from '@/store/useAppStore';
 import type { BootstrapData, SearchResult } from '@/types/core';
@@ -32,14 +33,33 @@ export function CommandPalette({ bootstrap }: { bootstrap: BootstrapData }) {
     enabled: commandPaletteOpen && query.trim().length >= 2,
   });
 
+  const normalized = query.trim().toLowerCase();
+  const matchingQuickActions = QUICK_CREATE_ACTIONS.filter(
+    (qa) =>
+      !normalized ||
+      qa.label.toLowerCase().includes(normalized) ||
+      qa.keywords.toLowerCase().includes(normalized),
+  );
+
   const matchingNav = bootstrap.navigation.filter((n) =>
-    n.label.toLowerCase().includes(query.toLowerCase()),
+    n.label.toLowerCase().includes(normalized),
   );
 
   const handleGo = (path: string) => {
     setCommandPaletteOpen(false);
     setQuery('');
     navigate(path);
+  };
+
+  const handleInputKeyDown = (e: React.KeyboardEvent<HTMLInputElement>) => {
+    if (e.key !== 'Enter') return;
+    if (matchingNav.length > 0 && !normalized.startsWith('new ')) {
+      e.preventDefault();
+      handleGo(matchingNav[0].path);
+    } else if (matchingQuickActions.length > 0) {
+      e.preventDefault();
+      handleGo(matchingQuickActions[0].path);
+    }
   };
 
   const handleSwitchCompany = async (companyId: string, name: string) => {
@@ -65,6 +85,7 @@ export function CommandPalette({ bootstrap }: { bootstrap: BootstrapData }) {
               autoFocus
               value={query}
               onChange={(e) => setQuery(e.target.value)}
+              onKeyDown={handleInputKeyDown}
               placeholder="Type a command, page, user, or company..."
               className="w-full bg-transparent text-sm text-slate-900 placeholder:text-slate-400 focus:outline-none"
             />
@@ -97,6 +118,28 @@ export function CommandPalette({ bootstrap }: { bootstrap: BootstrapData }) {
                     </button>
                   ))
                 )}
+              </div>
+            )}
+
+            {matchingQuickActions.length > 0 && (
+              <div>
+                <p className="px-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                  Quick Create
+                </p>
+                {matchingQuickActions.map((qa) => (
+                  <button
+                    key={qa.id}
+                    type="button"
+                    onClick={() => handleGo(qa.path)}
+                    className="flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left text-sm text-slate-700 transition hover:bg-white/90"
+                  >
+                    <span className="flex items-center gap-2.5">
+                      <AppIcon appKey={qa.appId} iconName={qa.icon} size="xs" />
+                      <span className="font-medium text-slate-900">{qa.label}</span>
+                    </span>
+                    <Badge variant="success">Create</Badge>
+                  </button>
+                ))}
               </div>
             )}
 

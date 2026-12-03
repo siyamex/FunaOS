@@ -27,6 +27,7 @@ import type { BootstrapData, NavItem, NotificationItem } from '@/types/core';
 import { AiAssistantDrawer } from './AiAssistantDrawer';
 import { CommandPalette } from './CommandPalette';
 import { AppIcon, getAppVisualMeta } from './IconMap';
+import { QUICK_CREATE_ACTIONS } from './quickActions';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Dialog, DialogContent } from '@/components/ui/Dialog';
@@ -413,16 +414,9 @@ export function AppShell() {
                     <p className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
                       Global Quick Create
                     </p>
-                    {[
-                      { label: 'New Contact Partner', path: '/contacts?create=1', appId: 'contacts', icon: 'Users' },
-                      { label: 'New Customer Invoice', path: '/invoicing?create=1', appId: 'invoicing', icon: 'Receipt' },
-                      { label: 'New Sales Quotation', path: '/sales?create=1', appId: 'sales', icon: 'TrendingUp' },
-                      { label: 'New Purchase Request', path: '/purchase?create=1', appId: 'purchase', icon: 'ShoppingCart' },
-                      { label: 'New Product SKU', path: '/products?create=1', appId: 'products', icon: 'Package' },
-                      { label: 'New Helpdesk Ticket', path: '/helpdesk?create=1', appId: 'helpdesk', icon: 'LifeBuoy' },
-                    ].map((qa) => (
+                    {QUICK_CREATE_ACTIONS.map((qa) => (
                       <button
-                        key={qa.path}
+                        key={qa.id}
                         type="button"
                         onClick={() => {
                           setQuickCreateOpen(false);

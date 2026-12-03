@@ -20,11 +20,21 @@ test.describe('FunaOS End-to-End Business Workflows', () => {
     await expect(page.getByRole('heading', { name: /funaos app launchpad/i })).toBeVisible();
     await page.getByRole('button', { name: /close dialog/i }).click();
 
+    // Spotlight Cmd/Ctrl+K Quick Create + Enter jump
+    await page.keyboard.press('Control+k');
+    await expect(page.getByText(/command center/i)).toBeVisible();
+    await page.getByPlaceholder(/type a command/i).fill('New Contact Partner');
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { name: /create contact/i })).toBeVisible();
+    await expect(page.locator('#ct-name')).toBeVisible();
+    await page.getByRole('button', { name: /close dialog/i }).click();
+    await expect(page.getByRole('heading', { name: /contacts/i })).toBeVisible();
+
     // Navigate via Command Center (Cmd/Ctrl+K)
     await page.keyboard.press('Control+k');
     await expect(page.getByText(/command center/i)).toBeVisible();
     await page.getByPlaceholder(/type a command/i).fill('Accounting');
-    await page.getByRole('button', { name: /accounting/i }).first().click();
+    await page.keyboard.press('Enter');
     await expect(page.getByRole('heading', { name: /double-entry accounting/i })).toBeVisible();
 
     expect(pageErrors).toEqual([]);
