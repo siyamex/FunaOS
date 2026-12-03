@@ -37,6 +37,14 @@ test.describe('FunaOS End-to-End Business Workflows', () => {
     await page.keyboard.press('Enter');
     await expect(page.getByRole('heading', { name: /double-entry accounting/i })).toBeVisible();
 
+    // Verify Keyboard Shortcuts modal via button & Recently Visited dock back on Dashboard
+    await page.getByRole('button', { name: /keyboard shortcuts/i }).click();
+    await expect(page.getByRole('heading', { name: /keyboard shortcuts/i })).toBeVisible();
+    await page.getByRole('button', { name: /close dialog/i }).click();
+
+    await page.goto('/');
+    await expect(page.getByText(/recently visited:/i)).toBeVisible();
+
     expect(pageErrors).toEqual([]);
   });
 

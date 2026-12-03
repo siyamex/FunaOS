@@ -16,6 +16,7 @@ interface AppState {
   sidebarCollapsed: boolean;
   commandPaletteOpen: boolean;
   pinnedPaths: string[];
+  recentPaths: string[];
   toasts: ToastMessage[];
   setToken: (token: string | null) => void;
   setActiveCompanyId: (companyId: string | null) => void;
@@ -23,6 +24,7 @@ interface AppState {
   toggleSidebar: () => void;
   setCommandPaletteOpen: (open: boolean) => void;
   togglePinnedPath: (path: string) => void;
+  recordVisitedPath: (path: string) => void;
   addToast: (toast: Omit<ToastMessage, 'id'>) => void;
   removeToast: (id: string) => void;
   logout: () => void;
@@ -37,6 +39,7 @@ export const useAppStore = create<AppState>()(
       sidebarCollapsed: false,
       commandPaletteOpen: false,
       pinnedPaths: ['/'],
+      recentPaths: [],
       toasts: [],
       setToken: (token) => set({ token }),
       setActiveCompanyId: (activeCompanyId) => set({ activeCompanyId }),
@@ -49,6 +52,12 @@ export const useAppStore = create<AppState>()(
             ? s.pinnedPaths.filter((p) => p !== path)
             : [...s.pinnedPaths, path],
         })),
+      recordVisitedPath: (path) =>
+        set((s) => {
+          if (!path || path === '/' || path === '/login') return s;
+          if (s.recentPaths[0] === path) return s;
+          return { recentPaths: [path, ...s.recentPaths.filter((p) => p !== path)].slice(0, 6) };
+        }),
       addToast: (toast) =>
         set((s) => ({
           toasts: [...s.toasts, { ...toast, id: Math.random().toString(36).slice(2) }],
@@ -67,6 +76,7 @@ export const useAppStore = create<AppState>()(
         locale: state.locale,
         sidebarCollapsed: state.sidebarCollapsed,
         pinnedPaths: state.pinnedPaths,
+        recentPaths: state.recentPaths,
       }),
     },
   ),

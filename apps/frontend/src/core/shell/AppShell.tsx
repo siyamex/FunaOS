@@ -9,6 +9,7 @@ import {
   Command,
   Download,
   Globe,
+  Keyboard,
   LayoutGrid,
   LogOut,
   Menu,
@@ -46,6 +47,7 @@ export function AppShell() {
     setLocale,
     pinnedPaths,
     togglePinnedPath,
+    recordVisitedPath,
     logout,
     addToast,
   } = useAppStore();
@@ -56,21 +58,32 @@ export function AppShell() {
   }, [locale]);
 
   useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        setQuickCreateOpen(false);
-        setNotifOpen(false);
-      }
-    };
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, []);
+    recordVisitedPath(location.pathname);
+  }, [location.pathname, recordVisitedPath]);
 
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
   const [launchpadOpen, setLaunchpadOpen] = useState(false);
   const [quickCreateOpen, setQuickCreateOpen] = useState(false);
+  const [shortcutsOpen, setShortcutsOpen] = useState(false);
+
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setQuickCreateOpen(false);
+        setNotifOpen(false);
+        return;
+      }
+      const tag = (e.target as HTMLElement | null)?.tagName;
+      if (e.key === '?' && tag !== 'INPUT' && tag !== 'TEXTAREA' && tag !== 'SELECT') {
+        e.preventDefault();
+        setShortcutsOpen((prev) => !prev);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
   const [navFilter, setNavFilter] = useState('');
   const [launchpadGroup, setLaunchpadGroup] = useState('All');
 
@@ -486,6 +499,16 @@ export function AppShell() {
               </Badge>
             )}
 
+            <button
+              type="button"
+              onClick={() => setShortcutsOpen(true)}
+              aria-label="Keyboard Shortcuts"
+              title="Keyboard Shortcuts (?)"
+              className="hidden rounded-xl border border-white/85 bg-white/70 p-2 text-slate-600 backdrop-blur-md transition hover:bg-white hover:text-indigo-600 sm:inline-flex"
+            >
+              <Keyboard className="h-4 w-4" />
+            </button>
+
             <div className="relative">
               <button
                 type="button"
@@ -623,6 +646,33 @@ export function AppShell() {
                 );
               })}
             </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={shortcutsOpen} onOpenChange={setShortcutsOpen}>
+        <DialogContent
+          title="Keyboard Shortcuts"
+          description="Navigate FunaOS faster without reaching for the mouse."
+          className="max-w-md"
+        >
+          <div className="space-y-2 text-xs">
+            {[
+              { keys: 'Cmd / Ctrl + K', action: 'Open Spotlight Command Center & Universal Search' },
+              { keys: 'Enter (in Spotlight)', action: 'Jump directly to top Quick Create or ERP app' },
+              { keys: 'Shift + ?', action: 'Toggle this Keyboard Shortcuts reference' },
+              { keys: 'Esc', action: 'Dismiss active top-bar menus & modal dialogs' },
+            ].map((sc) => (
+              <div
+                key={sc.keys}
+                className="flex items-center justify-between gap-3 rounded-xl border border-white/80 bg-white/70 px-3 py-2"
+              >
+                <span className="text-slate-700">{sc.action}</span>
+                <kbd className="shrink-0 rounded-lg border border-slate-200 bg-white px-2 py-0.5 font-mono text-[11px] font-semibold text-indigo-700 shadow-2xs">
+                  {sc.keys}
+                </kbd>
+              </div>
+            ))}
           </div>
         </DialogContent>
       </Dialog>

@@ -6,6 +6,7 @@ import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
 import { AppIcon, getAppVisualMeta } from '@/core/shell/IconMap';
 import { apiRequest } from '@/lib/api';
+import { useAppStore } from '@/store/useAppStore';
 import type { BootstrapData } from '@/types/core';
 
 interface DashboardPayload {
@@ -54,6 +55,7 @@ interface DashboardPayload {
 
 export function DashboardPage() {
   const { bootstrap } = useOutletContext<{ bootstrap: BootstrapData }>();
+  const recentPaths = useAppStore((s) => s.recentPaths);
 
   const { data: res, isLoading } = useQuery({
     queryKey: ['dashboard', bootstrap.active_company?.id],
@@ -63,13 +65,16 @@ export function DashboardPage() {
   const d = res?.data;
   const navItems = bootstrap?.navigation ?? [];
   const featuredApps = navItems.filter((n) => n.path !== '/').slice(0, 8);
+  const recentApps = recentPaths
+    .map((p) => navItems.find((n) => n.path === p))
+    .filter((item): item is NonNullable<typeof item> => Boolean(item));
   const quickWorkflows = [
-    { label: 'Create Invoice', path: '/invoicing', appKey: 'invoicing' },
-    { label: 'Add Customer', path: '/contacts', appKey: 'contacts' },
-    { label: 'Sales Pipeline', path: '/crm', appKey: 'crm' },
-    { label: 'Check Stock', path: '/inventory', appKey: 'inventory' },
-    { label: 'Manage Modules', path: '/modules', appKey: 'modules' },
-  ].filter((q) => navItems.some((n) => n.path === q.path));
+    { label: 'Create Invoice', path: '/invoicing?create=1', basePath: '/invoicing', appKey: 'invoicing' },
+    { label: 'Add Customer', path: '/contacts?create=1', basePath: '/contacts', appKey: 'contacts' },
+    { label: 'Sales Pipeline', path: '/crm', basePath: '/crm', appKey: 'crm' },
+    { label: 'Check Stock', path: '/inventory', basePath: '/inventory', appKey: 'inventory' },
+    { label: 'Manage Modules', path: '/modules', basePath: '/modules', appKey: 'modules' },
+  ].filter((q) => navItems.some((n) => n.path === q.basePath));
 
   return (
     <div className="space-y-6">
@@ -120,6 +125,22 @@ export function DashboardPage() {
               );
             })}
           </div>
+        </div>
+      )}
+
+      {recentApps.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2 px-1">
+          <span className="text-[11px] font-semibold uppercase tracking-wider text-slate-400">Recently Visited:</span>
+          {recentApps.map((app) => (
+            <Link
+              key={`recent-${app.id}`}
+              to={app.path}
+              className="inline-flex items-center gap-2 rounded-full border border-white/85 bg-white/75 px-3 py-1 text-xs font-medium text-slate-700 shadow-2xs backdrop-blur-md transition hover:-translate-y-0.5 hover:bg-white hover:text-indigo-700"
+            >
+              <AppIcon appKey={app.id} iconName={app.icon} size="xs" />
+              <span>{app.label}</span>
+            </Link>
+          ))}
         </div>
       )}
 
