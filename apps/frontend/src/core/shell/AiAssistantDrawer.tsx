@@ -1,6 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, Send, X } from 'lucide-react';
+import { CheckCircle2, Send, X, XCircle } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -43,28 +43,63 @@ export function AiAssistantDrawer({ open, onClose }: { open: boolean; onClose: (
     onError: (e: Error) => addToast({ title: 'Approval failed', description: e.message, variant: 'error' }),
   });
 
+  const rejectMutation = useMutation({
+    mutationFn: (id: string) => apiRequest<AiLog>(`/ai/actions/${id}/reject`, { method: 'POST' }),
+    onSuccess: (res) => {
+      setHistory((prev) => prev.map((h) => (h.id === res.data.id ? res.data : h)));
+      addToast({ title: 'AI action dismissed', variant: 'default' });
+    },
+    onError: (e: Error) => addToast({ title: 'Dismissal failed', description: e.message, variant: 'error' }),
+  });
+
+  useEffect(() => {
+    if (!open) return;
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') onClose();
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [open, onClose]);
+
   if (!open) return null;
 
   return (
-    <div className="liquid-glass-elevated fixed inset-y-3 right-3 z-50 flex w-[calc(100%-1.5rem)] max-w-md flex-col rounded-3xl">
-      <div className="flex items-center justify-between border-b border-white/60 px-4 py-3.5">
-        <div className="flex items-center gap-2.5">
-          <AppIcon appKey="ai-assistant" size="xs" />
-          <h2 className="text-sm font-semibold text-slate-900">FunaOS AI Assistant</h2>
+    <>
+      <div
+        className="fixed inset-0 z-40 bg-slate-900/15 backdrop-blur-[2px]"
+        onClick={onClose}
+        aria-hidden="true"
+      />
+      <div
+        role="dialog"
+        aria-label="FunaOS AI Assistant"
+        className="liquid-glass-elevated fixed inset-y-3 right-3 z-50 flex w-[calc(100%-1.5rem)] max-w-md flex-col rounded-3xl"
+      >
+        <div className="flex items-center justify-between border-b border-white/60 px-4 py-3.5">
+          <div className="flex items-center gap-2.5">
+            <AppIcon appKey="ai-assistant" size="xs" />
+            <h2 className="text-sm font-semibold text-slate-900">FunaOS AI Assistant</h2>
+          </div>
+          <button
+            type="button"
+            aria-label="Close AI Assistant"
+            onClick={onClose}
+            className="rounded-full bg-white/70 p-1.5 text-slate-500 transition hover:bg-white hover:text-slate-900"
+          >
+            <X className="h-4 w-4" />
+          </button>
         </div>
-        <button type="button" onClick={onClose} className="rounded-full bg-white/70 p-1.5 text-slate-500 transition hover:bg-white hover:text-slate-900">
-          <X className="h-4 w-4" />
-        </button>
-      </div>
 
-      <div className="flex-1 space-y-3 overflow-y-auto p-4 text-xs">
-        <div className="flex flex-wrap gap-1.5">
-          {[
-            'Show low stock items',
-            'Summarize financial statements',
-            'Show overdue invoices',
-            'Create task Review Q4 Audit',
-          ].map((preset) => (
+        <div className="flex-1 space-y-3 overflow-y-auto p-4 text-xs">
+          <div className="flex flex-wrap gap-1.5">
+            {[
+              'Show low stock items',
+              'Summarize financial statements',
+              'Show overdue invoices',
+              'Summarize CRM pipeline',
+              'Show restricted grant balances',
+              'Create task Review Q4 Audit',
+            ].map((preset) => (
             <button
               key={preset}
               type="button"
@@ -91,9 +126,14 @@ export function AiAssistantDrawer({ open, onClose }: { open: boolean; onClose: (
               </pre>
             )}
             {item.status === 'preview_pending_approval' && (
-              <Button size="sm" onClick={() => approveMutation.mutate(item.id)}>
-                <CheckCircle2 className="h-3.5 w-3.5" /> Confirm & Execute Action
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" loading={approveMutation.isPending} onClick={() => approveMutation.mutate(item.id)}>
+                  <CheckCircle2 className="h-3.5 w-3.5" /> Confirm & Execute Action
+                </Button>
+                <Button size="sm" variant="outline" loading={rejectMutation.isPending} onClick={() => rejectMutation.mutate(item.id)}>
+                  <XCircle className="h-3.5 w-3.5" /> Dismiss
+                </Button>
+              </div>
             )}
           </div>
         ))}
@@ -115,6 +155,7 @@ export function AiAssistantDrawer({ open, onClose }: { open: boolean; onClose: (
           <Send className="h-3.5 w-3.5" />
         </Button>
       </form>
-    </div>
+      </div>
+    </>
   );
 }

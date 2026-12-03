@@ -45,6 +45,13 @@ test.describe('FunaOS End-to-End Business Workflows', () => {
     await page.goto('/');
     await expect(page.getByText(/recently visited:/i)).toBeVisible();
 
+    // Open AI Assistant Drawer & dismiss with Escape
+    await page.getByRole('button', { name: /ai assistant/i }).click();
+    await expect(page.getByRole('dialog', { name: /funaos ai assistant/i })).toBeVisible();
+    await expect(page.getByRole('button', { name: /summarize crm pipeline/i })).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(page.getByRole('dialog', { name: /funaos ai assistant/i })).toBeHidden();
+
     expect(pageErrors).toEqual([]);
   });
 

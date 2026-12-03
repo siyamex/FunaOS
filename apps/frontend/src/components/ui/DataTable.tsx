@@ -56,6 +56,9 @@ export function DataTable<TData>({
         </div>
         <div className="flex items-center gap-2">
           {toolbarExtra}
+          <span className="rounded-xl border border-white/75 bg-white/55 px-2.5 py-1.5 text-[11px] font-medium text-slate-500">
+            {globalFilter ? `${table.getFilteredRowModel().rows.length} / ${data.length}` : `${data.length}`} rows
+          </span>
           <button
             type="button"
             onClick={() => setCompact((c) => !c)}
