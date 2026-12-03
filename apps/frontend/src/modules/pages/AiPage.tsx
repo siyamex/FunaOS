@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, Download, Plus, XCircle } from 'lucide-react';
+import { CheckCircle2, Download, Plus, Send, Wifi, XCircle } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -21,6 +21,8 @@ export function AiPage() {
   const [modelName, setModelName] = useState('gemini-2.5-pro');
   const [apiKey, setApiKey] = useState('');
   const [statusFilter, setStatusFilter] = useState('');
+  const [testPrompt, setTestPrompt] = useState('');
+  const [lastAiReply, setLastAiReply] = useState<string | null>(null);
 
   const { data: res } = useQuery({
     queryKey: ['ai-overview', statusFilter],
@@ -56,6 +58,35 @@ export function AiPage() {
       addToast({ title: 'AI action rejected', variant: 'success' });
     },
     onError: (e: Error) => addToast({ title: 'Reject failed', description: e.message, variant: 'error' }),
+  });
+
+  const promptMutation = useMutation({
+    mutationFn: () =>
+      apiRequest<{ tool_name: string; status: string; result_payload?: Record<string, unknown> }>('/ai/prompt', {
+        method: 'POST',
+        body: JSON.stringify({ prompt: testPrompt }),
+      }),
+    onSuccess: async (resp) => {
+      await queryClient.invalidateQueries({ queryKey: ['ai-overview'] });
+      setTestPrompt('');
+      const payload = resp.data.result_payload ? JSON.stringify(resp.data.result_payload, null, 2) : resp.data.status;
+      setLastAiReply(`[${resp.data.tool_name} · ${resp.data.status}]\n${payload}`);
+      addToast({ title: `AI planned: ${resp.data.tool_name}`, variant: 'success' });
+    },
+    onError: (e: Error) => addToast({ title: 'AI prompt failed', description: e.message, variant: 'error' }),
+  });
+
+  const testProviderMutation = useMutation({
+    mutationFn: (id: string) =>
+      apiRequest<{ reachable: boolean; sample_reply?: string | null }>(`/ai/providers/${id}/test`, { method: 'POST' }),
+    onSuccess: (resp) => {
+      addToast({
+        title: resp.data.reachable ? 'Provider reachable' : 'Provider unreachable / missing key',
+        description: resp.data.sample_reply || undefined,
+        variant: resp.data.reachable ? 'success' : 'error',
+      });
+    },
+    onError: (e: Error) => addToast({ title: 'Test failed', description: e.message, variant: 'error' }),
   });
 
   const exportLogsCsv = async () => {
@@ -105,28 +136,54 @@ export function AiPage() {
           <Button className="w-full" loading={saveProviderMutation.isPending} onClick={() => saveProviderMutation.mutate()}>
             <Plus className="h-3.5 w-3.5" /> Save Provider
           </Button>
-          <div className="pt-2 space-y-1 text-xs">
+          <div className="pt-2 space-y-1.5 text-xs">
             {(d?.providers || []).map((p) => (
-              <div key={p.id} className="flex justify-between">
+              <div key={p.id} className="flex items-center justify-between gap-2">
                 <span>{p.provider} · {p.model_name}</span>
-                {p.is_default && <Badge variant="success">Default</Badge>}
+                <div className="flex items-center gap-1.5">
+                  {p.is_default && <Badge variant="success">Default</Badge>}
+                  <Button size="sm" variant="outline" loading={testProviderMutation.isPending} onClick={() => testProviderMutation.mutate(p.id)}>
+                    <Wifi className="h-3 w-3" /> Test
+                  </Button>
+                </div>
               </div>
             ))}
           </div>
         </Card>
 
-        <Card className="p-5 lg:col-span-2">
-          <h2 className="mb-3 text-sm font-semibold text-slate-900">Approved Tool Registry</h2>
-          <div className="divide-y divide-slate-100 text-xs">
-            {Object.entries(d?.tools || {}).map(([name, info]) => (
-              <div key={name} className="flex items-center justify-between py-2.5">
-                <div>
-                  <p className="font-mono font-semibold text-slate-900">{name}</p>
-                  <p className="text-slate-500">{info.description} (Requires: <code>{info.required_permission}</code>)</p>
+        <Card className="p-5 lg:col-span-2 space-y-4">
+          <div className="space-y-2 rounded-lg border border-indigo-100 bg-indigo-50/40 p-3">
+            <Label htmlFor="ai-prompt-box">Run AI Tool / Draft Action Prompt</Label>
+            <div className="flex gap-2">
+              <Input
+                id="ai-prompt-box"
+                value={testPrompt}
+                onChange={(e) => setTestPrompt(e.target.value)}
+                placeholder='e.g. "Draft customer invoice for Acme for 450" or "Show overdue invoices"'
+              />
+              <Button disabled={!testPrompt.trim()} loading={promptMutation.isPending} onClick={() => promptMutation.mutate()}>
+                <Send className="h-3.5 w-3.5" /> Run
+              </Button>
+            </div>
+            {lastAiReply && (
+              <pre className="max-h-32 overflow-auto rounded bg-white p-2 font-mono text-[11px] text-slate-700 border border-slate-200">
+                {lastAiReply}
+              </pre>
+            )}
+          </div>
+          <div>
+            <h2 className="mb-3 text-sm font-semibold text-slate-900">Approved Tool Registry</h2>
+            <div className="divide-y divide-slate-100 text-xs">
+              {Object.entries(d?.tools || {}).map(([name, info]) => (
+                <div key={name} className="flex items-center justify-between py-2.5">
+                  <div>
+                    <p className="font-mono font-semibold text-slate-900">{name}</p>
+                    <p className="text-slate-500">{info.description} (Requires: <code>{info.required_permission}</code>)</p>
+                  </div>
+                  <Badge variant={info.risk_tier === 'read_only' ? 'success' : 'warning'}>{info.risk_tier}</Badge>
                 </div>
-                <Badge variant={info.risk_tier === 'read_only' ? 'success' : 'warning'}>{info.risk_tier}</Badge>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
         </Card>
       </div>

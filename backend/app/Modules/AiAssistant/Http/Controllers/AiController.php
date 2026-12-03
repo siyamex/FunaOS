@@ -10,6 +10,7 @@ use App\Core\Tenancy\CompanyContext;
 use App\Modules\AiAssistant\Models\AiActionLog;
 use App\Modules\AiAssistant\Models\AiProviderConfig;
 use App\Modules\AiAssistant\Services\AiOrchestratorService;
+use App\Modules\AiAssistant\Services\LlmProviderClient;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -20,6 +21,7 @@ class AiController
         private readonly CompanyContext $context,
         private readonly ModuleRegistry $modules,
         private readonly AiOrchestratorService $ai,
+        private readonly LlmProviderClient $llm,
         private readonly AuditLogService $audit,
     ) {}
 
@@ -151,6 +153,23 @@ class AiController
 
         return response()->json([
             'data' => $this->ai->generateWorkflowDraft($data['description']),
+        ]);
+    }
+
+    public function testProvider(string $id): JsonResponse
+    {
+        $this->ensureEnabled();
+        $cfg = AiProviderConfig::query()->findOrFail($id);
+        $reply = $this->llm->complete($cfg, 'Respond with a brief acknowledgement.', 'Connectivity test: reply OK.');
+
+        return response()->json([
+            'data' => [
+                'provider_id' => $cfg->id,
+                'provider' => $cfg->provider,
+                'model_name' => $cfg->model_name,
+                'reachable' => $reply !== null && trim($reply) !== '',
+                'sample_reply' => $reply,
+            ],
         ]);
     }
 

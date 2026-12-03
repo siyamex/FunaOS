@@ -136,6 +136,7 @@ Route::prefix('v1')->group(function () {
         // Outbound Webhooks (installable non-core module)
         Route::prefix('webhooks')->group(function () {
             Route::get('/', [WebhookController::class, 'index'])->middleware('permission:webhooks.endpoints.view');
+            Route::get('/deliveries', [WebhookController::class, 'deliveries'])->middleware('permission:webhooks.endpoints.view');
             Route::get('/export', [WebhookController::class, 'exportCsv'])->middleware('permission:webhooks.endpoints.view');
             Route::post('/', [WebhookController::class, 'store'])->middleware('permission:webhooks.endpoints.manage');
             Route::post('/{id}/toggle', [WebhookController::class, 'toggle'])->middleware('permission:webhooks.endpoints.manage');
@@ -337,6 +338,7 @@ Route::prefix('v1')->group(function () {
             Route::post('/actions/{id}/approve', [AiController::class, 'approve'])->middleware('permission:ai.assistant.approve');
             Route::post('/actions/{id}/reject', [AiController::class, 'reject'])->middleware('permission:ai.assistant.approve');
             Route::post('/draft-workflow', [AiController::class, 'draftWorkflow'])->middleware('permission:ai.assistant.use');
+            Route::post('/providers/{id}/test', [AiController::class, 'testProvider'])->middleware('permission:ai.assistant.approve');
         });
 
         Route::prefix('workflows')->group(function () {
@@ -351,8 +353,11 @@ Route::prefix('v1')->group(function () {
         Route::prefix('app-builder')->group(function () {
             Route::get('/', [AppBuilderController::class, 'index'])->middleware('permission:app_builder.apps.view');
             Route::post('/apps', [AppBuilderController::class, 'storeApp'])->middleware('permission:app_builder.apps.manage');
+            Route::patch('/apps/{appId}', [AppBuilderController::class, 'updateApp'])->middleware('permission:app_builder.apps.manage');
             Route::get('/apps/{appId}/export', [AppBuilderController::class, 'exportCsv'])->middleware('permission:app_builder.apps.view');
             Route::post('/apps/{appId}/records', [AppBuilderController::class, 'storeRecord'])->middleware('permission:app_builder.apps.view');
+            Route::patch('/apps/{appId}/records/{recordId}', [AppBuilderController::class, 'updateRecord'])->middleware('permission:app_builder.apps.view');
+            Route::delete('/apps/{appId}/records/{recordId}', [AppBuilderController::class, 'destroyRecord'])->middleware('permission:app_builder.apps.view');
         });
 
         Route::prefix('reports')->group(function () {
@@ -403,6 +408,7 @@ Route::prefix('v1')->group(function () {
             Route::get('/batches/{id}/export', [DataImportController::class, 'exportBatchCsv'])->middleware('permission:data_import.batches.view');
             Route::post('/preview', [DataImportController::class, 'preview'])->middleware('permission:data_import.batches.run');
             Route::post('/batches/{id}/commit', [DataImportController::class, 'commit'])->middleware('permission:data_import.batches.run');
+            Route::post('/batches/{id}/rollback', [DataImportController::class, 'rollback'])->middleware('permission:data_import.batches.run');
         });
 
         // Business Operations: Expenses & Fleet

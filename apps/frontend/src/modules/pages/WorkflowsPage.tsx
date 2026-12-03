@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, Download, Play, RotateCcw, Sparkles } from 'lucide-react';
+import { CheckCircle2, Download, Play, Plus, RotateCcw, Sparkles } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
+import { Dialog, DialogContent } from '@/components/ui/Dialog';
 import { Input, Label } from '@/components/ui/Input';
 import { apiDownload, apiRequest } from '@/lib/api';
 import { useAppStore } from '@/store/useAppStore';
@@ -22,6 +23,14 @@ export function WorkflowsPage() {
   const queryClient = useQueryClient();
   const { addToast } = useAppStore();
   const [nlPrompt, setNlPrompt] = useState('When a new employee joins, notify HR and create onboarding task');
+  const [manualOpen, setManualOpen] = useState(false);
+  const [wfName, setWfName] = useState('');
+  const [triggerEvent, setTriggerEvent] = useState('invoice.posted');
+  const [condField, setCondField] = useState('grand_total');
+  const [condOp, setCondOp] = useState<'eq' | 'neq' | 'gt' | 'lt' | 'contains'>('gt');
+  const [condValue, setCondValue] = useState('100');
+  const [actionType, setActionType] = useState<'send_notification' | 'create_task' | 'http_webhook'>('send_notification');
+  const [actionTarget, setActionTarget] = useState('High-value transaction alert');
 
   const { data: res } = useQuery({
     queryKey: ['workflows'],
@@ -53,6 +62,47 @@ export function WorkflowsPage() {
     onError: (e: Error) => addToast({ title: 'Error', description: e.message, variant: 'error' }),
   });
 
+  const createManualMutation = useMutation({
+    mutationFn: () => {
+      const nodes: Array<Record<string, unknown>> = [];
+      if (condField.trim()) {
+        nodes.push({
+          id: 'c1',
+          type: 'condition',
+          label: `If ${condField} ${condOp} ${condValue}`,
+          config: { field: condField.trim(), operator: condOp, value: condValue },
+        });
+      }
+      nodes.push({
+        id: 'a1',
+        type: actionType,
+        label: actionType === 'http_webhook' ? `POST ${actionTarget}` : actionTarget,
+        config:
+          actionType === 'http_webhook'
+            ? { url: actionTarget }
+            : actionType === 'create_task'
+              ? { title: actionTarget }
+              : { title: wfName || 'Workflow Alert', body: actionTarget },
+      });
+
+      return apiRequest('/workflows', {
+        method: 'POST',
+        body: JSON.stringify({
+          name: wfName,
+          trigger_event: triggerEvent,
+          nodes,
+        }),
+      });
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['workflows'] });
+      setManualOpen(false);
+      setWfName('');
+      addToast({ title: 'Manual workflow created', variant: 'success' });
+    },
+    onError: (e: Error) => addToast({ title: 'Create failed', description: e.message, variant: 'error' }),
+  });
+
   const exportExecutions = async (wf: WorkflowRow) => {
     try {
       await apiDownload(`/workflows/${wf.id}/executions/export`, 'workflow-executions.csv');
@@ -64,9 +114,14 @@ export function WorkflowsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-bold tracking-tight text-slate-900">Workflow Automation Engine</h1>
-        <p className="text-sm text-slate-500">Node-based triggers & actions with AI drafting, dry-run validation, and idempotency protection.</p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold tracking-tight text-slate-900">Workflow Automation Engine</h1>
+          <p className="text-sm text-slate-500">Node-based triggers & actions with AI drafting, dry-run validation, and idempotency protection.</p>
+        </div>
+        <Button variant="outline" onClick={() => setManualOpen(true)}>
+          <Plus className="h-4 w-4" /> Manual Workflow Builder
+        </Button>
       </div>
 
       <Card className="p-4 flex flex-wrap items-end gap-3">
@@ -135,6 +190,83 @@ export function WorkflowsPage() {
           </Card>
         ))}
       </div>
+
+      <Dialog open={manualOpen} onOpenChange={setManualOpen}>
+        <DialogContent title="Build Automated Workflow" className="max-w-lg">
+          <div className="space-y-3">
+            <div className="space-y-1">
+              <Label htmlFor="mw-name">Workflow Name</Label>
+              <Input id="mw-name" value={wfName} onChange={(e) => setWfName(e.target.value)} placeholder="Notify CFO on High-Value Invoice" />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="mw-trig">Domain Event Trigger</Label>
+              <select
+                id="mw-trig"
+                value={triggerEvent}
+                onChange={(e) => setTriggerEvent(e.target.value)}
+                className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-sm"
+              >
+                <option value="manual">manual</option>
+                <option value="invoice.posted">invoice.posted</option>
+                <option value="sales.order.confirmed">sales.order.confirmed</option>
+                <option value="crm.lead.created">crm.lead.created</option>
+                <option value="expense.posted">expense.posted</option>
+                <option value="employee.hired">employee.hired</option>
+              </select>
+            </div>
+            <div className="grid grid-cols-3 gap-2">
+              <div className="space-y-1">
+                <Label htmlFor="mw-cf">Condition Field</Label>
+                <Input id="mw-cf" value={condField} onChange={(e) => setCondField(e.target.value)} />
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="mw-op">Operator</Label>
+                <select
+                  id="mw-op"
+                  value={condOp}
+                  onChange={(e) => setCondOp(e.target.value as typeof condOp)}
+                  className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2 text-sm"
+                >
+                  <option value="eq">Equals</option>
+                  <option value="neq">Not Equals</option>
+                  <option value="gt">Greater Than</option>
+                  <option value="lt">Less Than</option>
+                  <option value="contains">Contains</option>
+                </select>
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="mw-cv">Value</Label>
+                <Input id="mw-cv" value={condValue} onChange={(e) => setCondValue(e.target.value)} />
+              </div>
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div className="space-y-1">
+                <Label htmlFor="mw-act">Action Type</Label>
+                <select
+                  id="mw-act"
+                  value={actionType}
+                  onChange={(e) => setActionType(e.target.value as typeof actionType)}
+                  className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2 text-sm"
+                >
+                  <option value="send_notification">Send Notification</option>
+                  <option value="create_task">Create Project Task</option>
+                  <option value="http_webhook">HTTP Webhook POST</option>
+                </select>
+              </div>
+              <div className="space-y-1">
+                <Label htmlFor="mw-tgt">{actionType === 'http_webhook' ? 'Target URL' : 'Title / Message'}</Label>
+                <Input id="mw-tgt" value={actionTarget} onChange={(e) => setActionTarget(e.target.value)} />
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button variant="outline" onClick={() => setManualOpen(false)}>Cancel</Button>
+              <Button disabled={!wfName.trim()} loading={createManualMutation.isPending} onClick={() => createManualMutation.mutate()}>
+                Save Draft Workflow
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

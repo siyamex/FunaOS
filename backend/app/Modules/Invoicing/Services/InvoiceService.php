@@ -4,6 +4,7 @@ namespace App\Modules\Invoicing\Services;
 
 use App\Core\Audit\Services\AuditLogService;
 use App\Core\Shared\Decimal;
+use App\Core\Shared\DomainEventDispatcher;
 use App\Core\Shared\Exceptions\DomainException;
 use App\Core\Tenancy\Models\Company;
 use App\Models\User;
@@ -21,6 +22,7 @@ final class InvoiceService
     public function __construct(
         private readonly AccountingService $accounting,
         private readonly AuditLogService $audit,
+        private readonly DomainEventDispatcher $events,
     ) {}
 
     /**
@@ -151,6 +153,14 @@ final class InvoiceService
             companyId: $company->id,
             actor: $actor,
         );
+
+        $this->events->dispatch('invoice.posted', [
+            'id' => $invoice->id,
+            'invoice_number' => $invoice->invoice_number,
+            'invoice_type' => $invoice->invoice_type,
+            'grand_total' => (string) $invoice->grand_total,
+            'status' => 'posted',
+        ], $company, $actor);
 
         return $invoice->fresh()->load('contact', 'lines', 'journalEntry');
     }

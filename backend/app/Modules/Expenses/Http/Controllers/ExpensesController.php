@@ -6,6 +6,7 @@ use App\Core\Audit\Services\AuditLogService;
 use App\Core\ModuleEngine\Services\ModuleRegistry;
 use App\Core\Shared\CsvExport;
 use App\Core\Shared\Decimal;
+use App\Core\Shared\DomainEventDispatcher;
 use App\Core\Shared\Exceptions\DomainException;
 use App\Core\Tenancy\CompanyContext;
 use App\Modules\Accounting\Models\Account;
@@ -24,6 +25,7 @@ class ExpensesController
         private readonly ModuleRegistry $modules,
         private readonly AccountingService $accounting,
         private readonly AuditLogService $audit,
+        private readonly DomainEventDispatcher $events,
     ) {}
 
     public function index(Request $request): JsonResponse
@@ -114,6 +116,13 @@ class ExpensesController
 
             return $je;
         });
+
+        $this->events->dispatch('expense.posted', [
+            'id' => $claim->id,
+            'claim_number' => $claim->claim_number,
+            'amount' => (string) $claim->amount,
+            'category' => $claim->category,
+        ], $company, $request->user());
 
         return response()->json(['data' => $claim->fresh(), 'journal_entry' => $je]);
     }

@@ -8,6 +8,8 @@ use App\Core\Shared\Exceptions\DomainException;
 use App\Core\Tenancy\Models\Company;
 use App\Models\User;
 use App\Modules\Accounting\Services\AccountingService;
+use App\Modules\Crm\Models\CrmLead;
+use App\Modules\Expenses\Models\ExpenseClaim;
 use App\Modules\Hr\Models\Employee;
 use App\Modules\Inventory\Models\StockQuant;
 use App\Modules\Invoicing\Models\Invoice;
@@ -25,6 +27,8 @@ final class ReportBuilderService
         'ar_aging' => 'invoicing.invoices.view',
         'ap_aging' => 'invoicing.invoices.view',
         'inventory_valuation' => 'inventory.stock.view',
+        'expenses' => 'expenses.claims.view',
+        'crm_leads' => 'crm.leads.view',
     ];
 
     public function __construct(
@@ -43,11 +47,34 @@ final class ReportBuilderService
             throw new DomainException("You lack permission [{$requiredPerm}] to query {$dataSource}.", 'FORBIDDEN', 403);
         }
 
+        $fromDate = $config['from_date'] ?? null;
+        $toDate = $config['to_date'] ?? null;
+
         $rows = match ($dataSource) {
-            'invoices' => Invoice::query()->where('company_id', $company->id)->get(['invoice_number', 'invoice_type', 'status', 'issue_date', 'grand_total', 'amount_due'])->toArray(),
-            'sales_orders' => SalesOrder::query()->where('company_id', $company->id)->get(['order_number', 'status', 'order_date', 'grand_total'])->toArray(),
-            'purchase_orders' => PurchaseOrder::query()->where('company_id', $company->id)->get(['po_number', 'status', 'order_date', 'grand_total'])->toArray(),
+            'invoices' => Invoice::query()
+                ->where('company_id', $company->id)
+                ->when($fromDate, fn ($q) => $q->whereDate('issue_date', '>=', $fromDate))
+                ->when($toDate, fn ($q) => $q->whereDate('issue_date', '<=', $toDate))
+                ->get(['invoice_number', 'invoice_type', 'status', 'issue_date', 'grand_total', 'amount_due'])->toArray(),
+            'sales_orders' => SalesOrder::query()
+                ->where('company_id', $company->id)
+                ->when($fromDate, fn ($q) => $q->whereDate('order_date', '>=', $fromDate))
+                ->when($toDate, fn ($q) => $q->whereDate('order_date', '<=', $toDate))
+                ->get(['order_number', 'status', 'order_date', 'grand_total'])->toArray(),
+            'purchase_orders' => PurchaseOrder::query()
+                ->where('company_id', $company->id)
+                ->when($fromDate, fn ($q) => $q->whereDate('order_date', '>=', $fromDate))
+                ->when($toDate, fn ($q) => $q->whereDate('order_date', '<=', $toDate))
+                ->get(['po_number', 'status', 'order_date', 'grand_total'])->toArray(),
             'employees' => Employee::query()->where('company_id', $company->id)->get(['employee_code', 'full_name', 'job_title', 'status', 'base_salary'])->toArray(),
+            'expenses' => ExpenseClaim::query()
+                ->where('company_id', $company->id)
+                ->when($fromDate, fn ($q) => $q->whereDate('expense_date', '>=', $fromDate))
+                ->when($toDate, fn ($q) => $q->whereDate('expense_date', '<=', $toDate))
+                ->get(['claim_number', 'category', 'expense_date', 'amount', 'status'])->toArray(),
+            'crm_leads' => CrmLead::query()
+                ->where('company_id', $company->id)
+                ->get(['title', 'status', 'expected_revenue', 'probability', 'score'])->toArray(),
             'stock_quants' => StockQuant::query()->with('product:id,sku,name')->where('company_id', $company->id)->get()->map(fn ($q) => [
                 'sku' => $q->product?->sku,
                 'name' => $q->product?->name,
@@ -91,11 +118,18 @@ final class ReportBuilderService
 
         if ($groupBy && count($rows) > 0 && array_key_exists($groupBy, $rows[0])) {
             $groups = [];
+            $groupedTotals = [];
             foreach ($rows as $r) {
                 $k = (string) ($r[$groupBy] ?? 'unknown');
                 $groups[$k] = ($groups[$k] ?? 0) + 1;
+                if ($sumField && array_key_exists($sumField, $r)) {
+                    $groupedTotals[$k] = Decimal::add($groupedTotals[$k] ?? '0.000000', (string) ($r[$sumField] ?? '0'));
+                }
             }
             $summary['grouped_counts'] = $groups;
+            if ($groupedTotals !== []) {
+                $summary['grouped_totals'] = array_map(fn ($v) => Decimal::round($v, 2), $groupedTotals);
+            }
         }
 
         return [

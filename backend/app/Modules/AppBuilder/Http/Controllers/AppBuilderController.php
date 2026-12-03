@@ -76,16 +76,7 @@ class AppBuilderController
         $app = CustomApp::query()->findOrFail($appId);
         $payload = $request->validate(['data' => ['required', 'array']])['data'];
 
-        // Schema-driven field validation (no arbitrary code execution)
-        $clean = [];
-        foreach ($app->fields_schema as $field) {
-            $key = $field['name'];
-            $val = $payload[$key] ?? null;
-            if (! empty($field['required']) && ($val === null || $val === '')) {
-                throw new DomainException("Field [{$field['label']}] is required.", 'VALIDATION_ERROR', 422);
-            }
-            $clean[$key] = $val;
-        }
+        $clean = $this->sanitizeRecordPayload($app, $payload);
 
         $record = CustomAppRecord::query()->create([
             'custom_app_id' => $app->id,
@@ -98,6 +89,82 @@ class AppBuilderController
         ]);
 
         return response()->json(['data' => $record], 201);
+    }
+
+    public function updateApp(Request $request, string $appId): JsonResponse
+    {
+        $this->ensureEnabled();
+        $app = CustomApp::query()->findOrFail($appId);
+        $data = $request->validate([
+            'name' => ['sometimes', 'string', 'max:120'],
+            'description' => ['nullable', 'string'],
+            'default_view' => ['sometimes', 'in:list,kanban'],
+            'fields_schema' => ['sometimes', 'array', 'min:1'],
+            'fields_schema.*.name' => ['required_with:fields_schema', 'string', 'alpha_dash'],
+            'fields_schema.*.label' => ['required_with:fields_schema', 'string'],
+            'fields_schema.*.type' => ['required_with:fields_schema', 'in:text,integer,decimal,boolean,date,selection'],
+            'fields_schema.*.required' => ['boolean'],
+        ]);
+
+        $app->update([
+            ...$data,
+            'version' => $app->version + 1,
+        ]);
+
+        return response()->json(['data' => $app->fresh()->load('records')]);
+    }
+
+    public function updateRecord(Request $request, string $appId, string $recordId): JsonResponse
+    {
+        $this->ensureEnabled();
+        $app = CustomApp::query()->findOrFail($appId);
+        $record = CustomAppRecord::query()->where('custom_app_id', $app->id)->findOrFail($recordId);
+        $payload = $request->validate(['data' => ['required', 'array']])['data'];
+
+        $clean = $this->sanitizeRecordPayload($app, array_merge($record->data ?? [], $payload));
+        $record->update(['data' => $clean]);
+
+        return response()->json(['data' => $record->fresh()]);
+    }
+
+    public function destroyRecord(string $appId, string $recordId): JsonResponse
+    {
+        $this->ensureEnabled();
+        $app = CustomApp::query()->findOrFail($appId);
+        $record = CustomAppRecord::query()->where('custom_app_id', $app->id)->findOrFail($recordId);
+        $record->delete();
+
+        return response()->json(['data' => ['deleted' => true]]);
+    }
+
+    private function sanitizeRecordPayload(CustomApp $app, array $payload): array
+    {
+        // Schema-driven field validation (no arbitrary code execution)
+        $clean = [];
+        foreach ($app->fields_schema as $field) {
+            $key = $field['name'];
+            $label = $field['label'] ?? $key;
+            $type = $field['type'] ?? 'text';
+            $val = $payload[$key] ?? null;
+
+            if (! empty($field['required']) && ($val === null || $val === '')) {
+                throw new DomainException("Field [{$label}] is required.", 'VALIDATION_ERROR', 422);
+            }
+
+            if ($val !== null && $val !== '') {
+                $val = match ($type) {
+                    'integer' => is_numeric($val) ? (int) $val : throw new DomainException("Field [{$label}] must be an integer.", 'VALIDATION_ERROR', 422),
+                    'decimal' => is_numeric($val) ? (float) $val : throw new DomainException("Field [{$label}] must be numeric.", 'VALIDATION_ERROR', 422),
+                    'boolean' => filter_var($val, FILTER_VALIDATE_BOOLEAN, FILTER_NULL_ON_FAILURE) ?? throw new DomainException("Field [{$label}] must be true or false.", 'VALIDATION_ERROR', 422),
+                    'date' => strtotime((string) $val) !== false ? date('Y-m-d', (int) strtotime((string) $val)) : throw new DomainException("Field [{$label}] must be a valid date.", 'VALIDATION_ERROR', 422),
+                    default => is_scalar($val) ? (string) $val : $val,
+                };
+            }
+
+            $clean[$key] = $val;
+        }
+
+        return $clean;
     }
 
     public function exportCsv(string $appId): StreamedResponse

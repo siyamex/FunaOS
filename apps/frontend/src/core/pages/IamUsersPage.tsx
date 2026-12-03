@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
-import { Download, Plus, Shield, SlidersHorizontal } from 'lucide-react';
+import { Download, Pencil, Plus, Shield, SlidersHorizontal } from 'lucide-react';
 import { useOutletContext } from 'react-router-dom';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -17,6 +17,8 @@ interface IamUserRow {
   name: string;
   email: string;
   status: string;
+  locale?: string;
+  timezone?: string;
   mfa_enabled: boolean;
   companies: Array<{ id: string; name: string; code: string }>;
   role_assignments: Array<{
@@ -62,6 +64,11 @@ export function IamUsersPage() {
   const [overridePermKey, setOverridePermKey] = useState('core.audit.view');
   const [overrideEffect, setOverrideEffect] = useState<'allow' | 'deny' | 'clear'>('allow');
   const [overrideReason, setOverrideReason] = useState('');
+
+  const [editUser, setEditUser] = useState<IamUserRow | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editStatus, setEditStatus] = useState<'active' | 'disabled' | 'locked'>('active');
+  const [editCompanies, setEditCompanies] = useState<string[]>([]);
 
   const { data: usersRes } = useQuery({
     queryKey: ['iam-users'],
@@ -139,6 +146,24 @@ export function IamUsersPage() {
     onError: (err: Error) => addToast({ title: 'Override failed', description: err.message, variant: 'error' }),
   });
 
+  const updateUserMutation = useMutation({
+    mutationFn: () =>
+      apiRequest(`/iam/users/${editUser?.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          name: editName,
+          status: editStatus,
+          company_ids: editCompanies,
+        }),
+      }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['iam-users'] });
+      setEditUser(null);
+      addToast({ title: 'User profile updated', variant: 'success' });
+    },
+    onError: (err: Error) => addToast({ title: 'Update failed', description: err.message, variant: 'error' }),
+  });
+
   const columns: ColumnDef<IamUserRow>[] = [
     {
       accessorKey: 'name',
@@ -191,6 +216,18 @@ export function IamUsersPage() {
       header: '',
       cell: ({ row }) => (
         <div className="flex justify-end gap-1">
+          <Button
+            size="sm"
+            variant="ghost"
+            onClick={() => {
+              setEditUser(row.original);
+              setEditName(row.original.name);
+              setEditStatus((row.original.status as typeof editStatus) || 'active');
+              setEditCompanies(row.original.companies.map((c) => c.id));
+            }}
+          >
+            <Pencil className="h-3.5 w-3.5" /> Edit
+          </Button>
           <Button
             size="sm"
             variant="outline"
@@ -404,6 +441,57 @@ export function IamUsersPage() {
               <Button variant="outline" onClick={() => setOverrideUser(null)}>Cancel</Button>
               <Button loading={overrideMutation.isPending} onClick={() => overrideMutation.mutate()}>
                 Apply Override
+              </Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!editUser} onOpenChange={(o) => !o && setEditUser(null)}>
+        <DialogContent title={`Edit User — ${editUser?.name || ''}`}>
+          <div className="space-y-3">
+            <div className="space-y-1">
+              <Label htmlFor="ed-u-name">Full Name</Label>
+              <Input id="ed-u-name" value={editName} onChange={(e) => setEditName(e.target.value)} />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="ed-u-status">Status</Label>
+              <select
+                id="ed-u-status"
+                value={editStatus}
+                onChange={(e) => setEditStatus(e.target.value as typeof editStatus)}
+                className="h-9 w-full rounded-lg border border-slate-200 bg-white px-3 text-sm"
+              >
+                <option value="active">Active</option>
+                <option value="disabled">Disabled</option>
+                <option value="locked">Locked</option>
+              </select>
+            </div>
+            <div className="space-y-1">
+              <Label>Company Access</Label>
+              <div className="space-y-1 rounded-lg border border-slate-200 p-2.5">
+                {bootstrap.companies.map((c) => (
+                  <label key={c.id} className="flex items-center gap-2 text-xs">
+                    <input
+                      type="checkbox"
+                      checked={editCompanies.includes(c.id)}
+                      onChange={(e) =>
+                        setEditCompanies(
+                          e.target.checked
+                            ? [...editCompanies, c.id]
+                            : editCompanies.filter((id) => id !== c.id),
+                        )
+                      }
+                    />
+                    {c.name} ({c.code})
+                  </label>
+                ))}
+              </div>
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button variant="outline" onClick={() => setEditUser(null)}>Cancel</Button>
+              <Button disabled={editCompanies.length === 0} loading={updateUserMutation.isPending} onClick={() => updateUserMutation.mutate()}>
+                Save User
               </Button>
             </div>
           </div>

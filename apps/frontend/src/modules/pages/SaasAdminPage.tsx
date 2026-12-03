@@ -69,6 +69,19 @@ export function SaasAdminPage() {
     onError: (e: Error) => addToast({ title: 'Failed', description: e.message, variant: 'error' }),
   });
 
+  const planMutation = useMutation({
+    mutationFn: ({ id, plan }: { id: string; plan: string }) =>
+      apiRequest(`/saas/tenants/${id}/plan`, {
+        method: 'POST',
+        body: JSON.stringify({ plan_code: plan }),
+      }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['saas-overview'] });
+      addToast({ title: 'Subscription plan updated', variant: 'success' });
+    },
+    onError: (e: Error) => addToast({ title: 'Plan switch failed', description: e.message, variant: 'error' }),
+  });
+
   const exportTenant = async (id: string, slug: string) => {
     try {
       const resp = await apiRequest<Record<string, unknown>>(`/saas/tenants/${id}/export`);
@@ -123,7 +136,16 @@ export function SaasAdminPage() {
                   <p className="font-mono text-slate-500">{t.slug}</p>
                 </div>
                 <div className="flex flex-wrap items-center gap-1.5">
-                  <Badge variant="info">{t.plan}</Badge>
+                  <select
+                    aria-label={`Plan for ${t.slug}`}
+                    value={t.plan}
+                    onChange={(e) => planMutation.mutate({ id: t.id, plan: e.target.value })}
+                    className="h-7 rounded border border-slate-200 bg-white px-2 text-xs font-medium text-slate-700"
+                  >
+                    <option value="starter">starter</option>
+                    <option value="growth">growth</option>
+                    <option value="enterprise">enterprise</option>
+                  </select>
                   <Badge variant={t.status === 'active' ? 'success' : 'danger'}>{t.status}</Badge>
                   <Button
                     size="sm"

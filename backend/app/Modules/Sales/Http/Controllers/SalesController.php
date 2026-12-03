@@ -6,6 +6,7 @@ use App\Core\Audit\Services\AuditLogService;
 use App\Core\ModuleEngine\Services\ModuleRegistry;
 use App\Core\Shared\CsvExport;
 use App\Core\Shared\Decimal;
+use App\Core\Shared\DomainEventDispatcher;
 use App\Core\Shared\Exceptions\DomainException;
 use App\Core\Tenancy\CompanyContext;
 use App\Models\User;
@@ -33,6 +34,7 @@ class SalesController
         private readonly AuditLogService $audit,
         private readonly SalesOrderService $salesOrders,
         private readonly InvoiceService $invoices,
+        private readonly DomainEventDispatcher $events,
     ) {}
 
     public function index(): JsonResponse
@@ -222,6 +224,13 @@ class SalesController
                 'notes' => $notes,
             ]);
         });
+
+        $this->events->dispatch('sales.order.confirmed', [
+            'id' => $order->id,
+            'order_number' => $order->order_number,
+            'grand_total' => (string) $order->grand_total,
+            'status' => 'confirmed',
+        ], $this->context->company(), $actor);
 
         return $order->fresh()->load('contact', 'lines.product');
     }

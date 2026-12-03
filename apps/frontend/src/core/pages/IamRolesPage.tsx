@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Download, Play, Plus, Shield } from 'lucide-react';
+import { Download, Pencil, Play, Plus, Shield } from 'lucide-react';
 import { useOutletContext } from 'react-router-dom';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -46,6 +46,8 @@ export function IamRolesPage() {
   const [roleDesc, setRoleDesc] = useState('');
   const [parentRoleId, setParentRoleId] = useState('');
   const [selectedPerms, setSelectedPerms] = useState<string[]>(['core.dashboard.view']);
+  const [permScope, setPermScope] = useState<'own' | 'department' | 'company' | 'all'>('company');
+  const [editingRole, setEditingRole] = useState<RoleDto | null>(null);
 
   const [simUserId, setSimUserId] = useState(bootstrap.user.id);
   const [simCompanyId, setSimCompanyId] = useState(bootstrap.active_company?.id || '');
@@ -66,25 +68,36 @@ export function IamRolesPage() {
     queryFn: () => apiRequest<Array<{ id: string; name: string; email: string }>>('/iam/users'),
   });
 
-  const createRoleMutation = useMutation({
+  const saveRoleMutation = useMutation({
     mutationFn: () =>
-      apiRequest('/iam/roles', {
-        method: 'POST',
-        body: JSON.stringify({
-          name: roleName,
-          description: roleDesc,
-          parent_role_id: parentRoleId || null,
-          permissions: selectedPerms.map((key) => ({ key, scope: 'company' })),
-        }),
-      }),
+      editingRole
+        ? apiRequest(`/iam/roles/${editingRole.id}`, {
+            method: 'PATCH',
+            body: JSON.stringify({
+              name: roleName,
+              description: roleDesc,
+              parent_role_id: parentRoleId || null,
+              permissions: selectedPerms.map((key) => ({ key, scope: permScope })),
+            }),
+          })
+        : apiRequest('/iam/roles', {
+            method: 'POST',
+            body: JSON.stringify({
+              name: roleName,
+              description: roleDesc,
+              parent_role_id: parentRoleId || null,
+              permissions: selectedPerms.map((key) => ({ key, scope: permScope })),
+            }),
+          }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['iam-roles'] });
       setCreateOpen(false);
+      setEditingRole(null);
       setRoleName('');
       setRoleDesc('');
-      addToast({ title: 'Role created', variant: 'success' });
+      addToast({ title: editingRole ? 'Role updated' : 'Role created', variant: 'success' });
     },
-    onError: (err: Error) => addToast({ title: 'Failed to create role', description: err.message, variant: 'error' }),
+    onError: (err: Error) => addToast({ title: 'Failed to save role', description: err.message, variant: 'error' }),
   });
 
   const simulateMutation = useMutation({
@@ -120,7 +133,17 @@ export function IamRolesPage() {
           >
             <Download className="h-4 w-4" /> Export Roles CSV
           </Button>
-          <Button onClick={() => setCreateOpen(true)}>
+          <Button
+            onClick={() => {
+              setEditingRole(null);
+              setRoleName('');
+              setRoleDesc('');
+              setParentRoleId('');
+              setSelectedPerms(['core.dashboard.view']);
+              setPermScope('company');
+              setCreateOpen(true);
+            }}
+          >
             <Plus className="h-4 w-4" /> New Role
           </Button>
         </div>
@@ -143,9 +166,27 @@ export function IamRolesPage() {
                     </p>
                   </div>
                 </div>
-                <Badge variant={role.is_system ? 'info' : 'neutral'}>
-                  {role.permissions.length} direct perms
-                </Badge>
+                <div className="flex items-center gap-2">
+                  <Badge variant={role.is_system ? 'info' : 'neutral'}>
+                    {role.permissions.length} direct perms
+                  </Badge>
+                  {!role.is_system && (
+                    <Button
+                      size="sm"
+                      variant="ghost"
+                      onClick={() => {
+                        setEditingRole(role);
+                        setRoleName(role.name);
+                        setRoleDesc(role.description || '');
+                        setParentRoleId(role.parent_role?.id || '');
+                        setSelectedPerms(role.permissions.map((p) => p.key));
+                        setCreateOpen(true);
+                      }}
+                    >
+                      <Pencil className="h-3.5 w-3.5" /> Edit
+                    </Button>
+                  )}
+                </div>
               </div>
               {role.description && <p className="mt-2 text-xs text-slate-600">{role.description}</p>}
             </Card>
@@ -228,8 +269,8 @@ export function IamRolesPage() {
         </Card>
       </div>
 
-      <Dialog open={createOpen} onOpenChange={setCreateOpen}>
-        <DialogContent title="Create Security Role">
+      <Dialog open={createOpen} onOpenChange={(o) => { setCreateOpen(o); if (!o) setEditingRole(null); }}>
+        <DialogContent title={editingRole ? `Edit Role — ${editingRole.name}` : 'Create Security Role'}>
           <div className="space-y-3">
             <div className="space-y-1">
               <Label htmlFor="r-name">Role Name</Label>
@@ -254,6 +295,20 @@ export function IamRolesPage() {
               </select>
             </div>
             <div className="space-y-1">
+              <Label htmlFor="r-scope">Permission Data Scope</Label>
+              <select
+                id="r-scope"
+                value={permScope}
+                onChange={(e) => setPermScope(e.target.value as typeof permScope)}
+                className="h-9 w-full rounded-lg border border-slate-200 bg-white px-2.5 text-sm"
+              >
+                <option value="own">Own Records</option>
+                <option value="department">Department</option>
+                <option value="company">Company Wide</option>
+                <option value="all">All Tenant Companies</option>
+              </select>
+            </div>
+            <div className="space-y-1">
               <Label>Direct Permissions</Label>
               <div className="max-h-48 space-y-1 overflow-y-auto rounded-lg border border-slate-200 p-2.5">
                 {(permsRes?.data || []).map((p) => (
@@ -275,9 +330,9 @@ export function IamRolesPage() {
               </div>
             </div>
             <div className="flex justify-end gap-2 pt-2">
-              <Button variant="outline" onClick={() => setCreateOpen(false)}>Cancel</Button>
-              <Button loading={createRoleMutation.isPending} onClick={() => createRoleMutation.mutate()}>
-                Create Role
+              <Button variant="outline" onClick={() => { setCreateOpen(false); setEditingRole(null); }}>Cancel</Button>
+              <Button loading={saveRoleMutation.isPending} onClick={() => saveRoleMutation.mutate()}>
+                {editingRole ? 'Save Role' : 'Create Role'}
               </Button>
             </div>
           </div>

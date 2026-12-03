@@ -11,7 +11,7 @@ class ImportBatch extends Model
 {
     use BelongsToCompany, BelongsToTenant, HasUuids;
 
-    protected $fillable = ['tenant_id', 'company_id', 'entity_type', 'status', 'total_rows', 'valid_rows', 'duplicate_rows', 'error_rows', 'preview_payload', 'committed_count', 'created_by'];
+    protected $fillable = ['tenant_id', 'company_id', 'entity_type', 'status', 'total_rows', 'valid_rows', 'duplicate_rows', 'error_rows', 'preview_payload', 'committed_count', 'created_record_ids', 'created_by'];
 
     protected function casts(): array
     {
@@ -22,6 +22,7 @@ class ImportBatch extends Model
             'error_rows' => 'integer',
             'preview_payload' => 'array',
             'committed_count' => 'integer',
+            'created_record_ids' => 'array',
         ];
     }
 }

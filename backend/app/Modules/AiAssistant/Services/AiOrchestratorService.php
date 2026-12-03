@@ -11,11 +11,13 @@ use App\Models\User;
 use App\Modules\Accounting\Services\AccountingService;
 use App\Modules\AiAssistant\Models\AiActionLog;
 use App\Modules\AiAssistant\Models\AiProviderConfig;
+use App\Modules\Contacts\Models\Contact;
 use App\Modules\Crm\Models\CrmLead;
 use App\Modules\Grants\Models\GrantProgram;
 use App\Modules\Hr\Models\Employee;
 use App\Modules\Inventory\Services\InventoryService;
 use App\Modules\Invoicing\Models\Invoice;
+use App\Modules\Invoicing\Services\InvoiceService;
 use App\Modules\Projects\Models\Project;
 use App\Modules\Projects\Models\ProjectTask;
 use Illuminate\Support\Facades\DB;
@@ -32,6 +34,7 @@ final class AiOrchestratorService
         private readonly AccountingService $accounting,
         private readonly AuditLogService $audit,
         private readonly LlmProviderClient $llm,
+        private readonly InvoiceService $invoices,
     ) {}
 
     public function toolRegistry(): array
@@ -242,6 +245,18 @@ final class AiOrchestratorService
         if (str_contains($lower, 'grant') || str_contains($lower, 'donor')) {
             return ['query_grants_utilization', []];
         }
+        if (str_contains($lower, 'draft') && str_contains($lower, 'invoice')) {
+            $amount = '100.00';
+            if (preg_match('/(\d+(?:\.\d{1,2})?)/', $raw, $m)) {
+                $amount = $m[1];
+            }
+            $customerHint = null;
+            if (preg_match('/for\s+([A-Za-z0-9][A-Za-z0-9\s\.\-&]{1,40}?)(?:\s+for\s+\d|\s+\$|\s*$)/i', $raw, $cm)) {
+                $customerHint = trim($cm[1]);
+            }
+
+            return ['draft_customer_invoice', ['amount' => $amount, 'customer_name' => $customerHint, 'description' => 'AI Drafted Service Fee']];
+        }
         if (str_contains($lower, 'create') && str_contains($lower, 'task')) {
             return ['create_project_task', ['title' => trim(preg_replace('/^create\s+(a\s+)?task\s*/i', '', $raw) ?: 'AI Follow-up Task')]];
         }
@@ -279,8 +294,43 @@ final class AiOrchestratorService
             'query_crm_pipeline_summary' => $this->execCrmSummary($company),
             'query_grants_utilization' => $this->execGrantsSummary($company),
             'create_project_task' => $this->execCreateTask($args, $user, $company),
+            'draft_customer_invoice' => $this->execDraftCustomerInvoice($args, $user, $company),
             default => ['message' => 'Tool executed'],
         };
+    }
+
+    private function execDraftCustomerInvoice(array $args, User $user, Company $company): array
+    {
+        $query = Contact::query()->withoutGlobalScopes()
+            ->where('company_id', $company->id)
+            ->where('is_customer', true);
+
+        $contact = null;
+        if (! empty($args['customer_name'])) {
+            $contact = (clone $query)->where('name', 'like', '%'.$args['customer_name'].'%')->first();
+        }
+        $contact ??= $query->first();
+
+        if (! $contact) {
+            throw new DomainException('No customer contact found in this company to draft an invoice.', 'NO_CUSTOMER_FOUND', 422);
+        }
+
+        $inv = $this->invoices->createInvoice(
+            company: $company,
+            contact: $contact,
+            invoiceType: 'customer_invoice',
+            lines: [[
+                'description' => (string) ($args['description'] ?? 'AI Drafted Invoice'),
+                'quantity' => '1',
+                'unit_price' => (string) ($args['amount'] ?? '100.00'),
+                'tax_rate_percent' => '0',
+            ]],
+            notes: 'Drafted by FunaOS AI Assistant',
+            actor: $user,
+            postImmediately: false,
+        );
+
+        return ['draft_invoice' => $inv->toArray()];
     }
 
     private function execCreateTask(array $args, User $user, Company $company): array

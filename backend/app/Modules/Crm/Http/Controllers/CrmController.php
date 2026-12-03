@@ -6,6 +6,7 @@ use App\Core\Audit\Services\AuditLogService;
 use App\Core\ModuleEngine\Services\ModuleRegistry;
 use App\Core\Shared\CsvExport;
 use App\Core\Shared\Decimal;
+use App\Core\Shared\DomainEventDispatcher;
 use App\Core\Shared\Exceptions\DomainException;
 use App\Core\Tenancy\CompanyContext;
 use App\Modules\Contacts\Models\Contact;
@@ -26,6 +27,7 @@ class CrmController
         private readonly ModuleRegistry $modules,
         private readonly AuditLogService $audit,
         private readonly SalesOrderService $salesOrders,
+        private readonly DomainEventDispatcher $events,
     ) {}
 
     public function board(): JsonResponse
@@ -165,6 +167,13 @@ class CrmController
         ]);
 
         $this->audit->record('crm.lead.created', 'crm_lead', $lead->id, null, ['title' => $lead->title]);
+
+        $this->events->dispatch('crm.lead.created', [
+            'id' => $lead->id,
+            'title' => $lead->title,
+            'expected_revenue' => (string) $lead->expected_revenue,
+            'status' => $lead->status,
+        ], $this->context->company(), $request->user());
 
         return response()->json(['data' => $lead->load('stage', 'contact')], 201);
     }

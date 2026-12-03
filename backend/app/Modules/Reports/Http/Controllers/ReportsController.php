@@ -36,7 +36,7 @@ class ReportsController
         $this->ensureEnabled();
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
-            'data_source' => ['required', 'in:invoices,sales_orders,purchase_orders,employees,stock_quants,ar_aging,ap_aging,inventory_valuation'],
+            'data_source' => ['required', 'in:invoices,sales_orders,purchase_orders,employees,stock_quants,ar_aging,ap_aging,inventory_valuation,expenses,crm_leads'],
             'config' => ['nullable', 'array'],
         ]);
 

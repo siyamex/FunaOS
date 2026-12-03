@@ -13,6 +13,7 @@ use App\Core\Shared\CsvExport;
 use App\Core\Tenancy\CompanyContext;
 use App\Core\Tenancy\Models\Company;
 use App\Models\User;
+use App\Modules\Saas\Models\SaasSubscription;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -139,6 +140,19 @@ class IamController
 
         $tenantId = $this->context->tenantId();
         $email = mb_strtolower($data['email']);
+
+        $subscription = SaasSubscription::query()->where('tenant_id', $tenantId)->first();
+        if ($subscription && $subscription->max_users > 0) {
+            $currentUsers = User::query()->where('tenant_id', $tenantId)->count();
+            if ($currentUsers >= $subscription->max_users) {
+                return response()->json([
+                    'error' => [
+                        'code' => 'QUOTA_EXCEEDED',
+                        'message' => "Plan user quota ({$subscription->max_users}) reached. Upgrade plan to add more users.",
+                    ],
+                ], 422);
+            }
+        }
 
         $this->passwordPolicy->assertValid($data['password'], $tenantId);
 

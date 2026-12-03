@@ -17,18 +17,35 @@ interface EndpointRow {
   last_status_code?: number | null;
 }
 
+interface DeliveryRow {
+  id: string;
+  event_name: string;
+  status_code: number;
+  delivered: boolean;
+  error_message?: string | null;
+  delivered_at?: string | null;
+  endpoint?: { name: string; url: string } | null;
+}
+
 export function WebhooksPage() {
   const queryClient = useQueryClient();
   const { addToast } = useAppStore();
   const [name, setName] = useState('');
   const [url, setUrl] = useState('');
-  const [eventsText, setEventsText] = useState('iam.user.created,module.installed');
+  const [eventsText, setEventsText] = useState('invoice.posted,sales.order.confirmed,crm.lead.created');
   const [rotatedSecret, setRotatedSecret] = useState<{ name: string; secret: string } | null>(null);
 
   const { data: res, isError, error } = useQuery({
     queryKey: ['webhooks'],
     queryFn: () => apiRequest<EndpointRow[]>('/webhooks'),
   });
+
+  const { data: delivRes } = useQuery({
+    queryKey: ['webhook-deliveries'],
+    queryFn: () => apiRequest<DeliveryRow[]>('/webhooks/deliveries'),
+    enabled: !isError,
+  });
+  const deliveries = Array.isArray(delivRes?.data) ? delivRes.data : [];
 
   const createMutation = useMutation({
     mutationFn: () =>
@@ -64,6 +81,7 @@ export function WebhooksPage() {
       apiRequest<{ status_code: number; delivered: boolean }>(`/webhooks/${id}/test`, { method: 'POST' }),
     onSuccess: async (resp) => {
       await queryClient.invalidateQueries({ queryKey: ['webhooks'] });
+      await queryClient.invalidateQueries({ queryKey: ['webhook-deliveries'] });
       addToast({
         title: `Test ping HTTP ${resp.data.status_code}`,
         variant: resp.data.delivered ? 'success' : 'error',
@@ -199,6 +217,29 @@ export function WebhooksPage() {
           </Button>
         </Card>
       </div>
+
+      {deliveries.length > 0 && (
+        <Card className="p-5">
+          <h2 className="mb-3 text-sm font-semibold text-slate-900">Recent Webhook Delivery Attempts</h2>
+          <div className="divide-y divide-slate-100 text-xs">
+            {deliveries.map((dlv) => (
+              <div key={dlv.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                <div>
+                  <span className="font-mono font-semibold text-slate-900">{dlv.event_name}</span>
+                  <span className="ml-2 text-slate-500">→ {dlv.endpoint?.name || dlv.endpoint?.url || 'Endpoint'}</span>
+                  {dlv.error_message && <p className="text-[11px] text-rose-600">{dlv.error_message}</p>}
+                </div>
+                <div className="flex items-center gap-2">
+                  <Badge variant={dlv.delivered ? 'success' : 'danger'}>
+                    {dlv.status_code ? `HTTP ${dlv.status_code}` : 'Failed'}
+                  </Badge>
+                  {dlv.delivered_at && <span className="text-slate-400">{new Date(dlv.delivered_at).toLocaleString()}</span>}
+                </div>
+              </div>
+            ))}
+          </div>
+        </Card>
+      )}
     </div>
   );
 }

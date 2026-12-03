@@ -9,6 +9,7 @@ use App\Core\Tenancy\CompanyContext;
 use App\Core\Tenancy\Models\Company;
 use App\Core\Tenancy\Models\Department;
 use App\Models\User;
+use App\Modules\Saas\Models\SaasSubscription;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -87,6 +88,19 @@ class CompanyController
         /** @var User $user */
         $user = $request->user();
         $tenantId = $this->context->tenantId();
+
+        $subscription = SaasSubscription::query()->where('tenant_id', $tenantId)->first();
+        if ($subscription && $subscription->max_companies > 0) {
+            $currentCompanies = Company::query()->withoutGlobalScopes()->where('tenant_id', $tenantId)->count();
+            if ($currentCompanies >= $subscription->max_companies) {
+                return response()->json([
+                    'error' => [
+                        'code' => 'QUOTA_EXCEEDED',
+                        'message' => "Plan company quota ({$subscription->max_companies}) reached. Upgrade plan to add more entities.",
+                    ],
+                ], 422);
+            }
+        }
 
         if (Company::query()->where('tenant_id', $tenantId)->where('code', strtoupper($data['code']))->exists()) {
             return response()->json([

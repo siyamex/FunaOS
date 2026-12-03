@@ -4,8 +4,10 @@ namespace App\Core\Http\Controllers;
 
 use App\Core\Audit\Services\AuditLogService;
 use App\Core\ModuleEngine\Services\ModuleRegistry;
+use App\Core\Modules\Webhooks\Models\WebhookDelivery;
 use App\Core\Modules\Webhooks\Models\WebhookEndpoint;
 use App\Core\Shared\CsvExport;
+use App\Core\Shared\DomainEventDispatcher;
 use App\Core\Shared\Exceptions\DomainException;
 use App\Core\Tenancy\CompanyContext;
 use Illuminate\Http\JsonResponse;
@@ -28,6 +30,20 @@ class WebhookController
 
         return response()->json([
             'data' => WebhookEndpoint::query()->orderBy('name')->get(),
+        ]);
+    }
+
+    public function deliveries(Request $request): JsonResponse
+    {
+        $this->ensureEnabled();
+
+        $query = WebhookDelivery::query()->with('endpoint:id,name,url')->orderByDesc('delivered_at')->orderByDesc('created_at');
+        if ($endpointId = $request->query('endpoint_id')) {
+            $query->where('webhook_endpoint_id', $endpointId);
+        }
+
+        return response()->json([
+            'data' => $query->limit(50)->get(),
         ]);
     }
 
@@ -188,7 +204,30 @@ class WebhookController
                 ->withBody($body, 'application/json')
                 ->post($endpoint->url);
             $statusCode = $resp->status();
+            WebhookDelivery::query()->create([
+                'tenant_id' => $endpoint->tenant_id,
+                'company_id' => $endpoint->company_id,
+                'webhook_endpoint_id' => $endpoint->id,
+                'event_name' => 'webhooks.ping',
+                'payload' => json_decode($body, true),
+                'status_code' => $statusCode,
+                'delivered' => $statusCode >= 200 && $statusCode < 300,
+                'response_excerpt' => mb_substr($resp->body(), 0, 500),
+                'delivered_at' => now(),
+            ]);
         } catch (\Throwable $e) {
+            WebhookDelivery::query()->create([
+                'tenant_id' => $endpoint->tenant_id,
+                'company_id' => $endpoint->company_id,
+                'webhook_endpoint_id' => $endpoint->id,
+                'event_name' => 'webhooks.ping',
+                'payload' => json_decode($body, true),
+                'status_code' => 0,
+                'delivered' => false,
+                'error_message' => $e->getMessage(),
+                'delivered_at' => now(),
+            ]);
+
             throw new DomainException(
                 'Webhook delivery failed: '.$e->getMessage(),
                 'WEBHOOK_DELIVERY_FAILED',
@@ -222,25 +261,8 @@ class WebhookController
 
     private function assertSafeWebhookUrl(string $url): void
     {
-        $parts = parse_url($url);
-        $scheme = strtolower((string) ($parts['scheme'] ?? ''));
-        $host = strtolower((string) ($parts['host'] ?? ''));
-
-        if (! in_array($scheme, ['http', 'https'], true) || $host === '') {
-            throw new DomainException('Webhook URL must use http or https with a valid host.', 'UNSAFE_WEBHOOK_URL', 422);
-        }
-
-        if (
-            in_array($host, ['localhost', 'ip6-localhost'], true)
-            || str_ends_with($host, '.internal')
-        ) {
-            throw new DomainException('Private or loopback webhook hosts are blocked.', 'UNSAFE_WEBHOOK_URL', 422);
-        }
-
-        if (filter_var($host, FILTER_VALIDATE_IP) !== false) {
-            if (filter_var($host, FILTER_VALIDATE_IP, FILTER_FLAG_NO_PRIV_RANGE | FILTER_FLAG_NO_RES_RANGE) === false) {
-                throw new DomainException('Private or reserved IP webhook targets are blocked.', 'UNSAFE_WEBHOOK_URL', 422);
-            }
+        if (! DomainEventDispatcher::isSafeUrl($url)) {
+            throw new DomainException('Private, loopback, or invalid webhook target URLs are blocked.', 'UNSAFE_WEBHOOK_URL', 422);
         }
     }
 
