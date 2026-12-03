@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Building2, Download, KeyRound, Plus, ShieldCheck, Sliders, Trash2 } from 'lucide-react';
+import { Activity, Building2, Download, KeyRound, Plus, RefreshCw, ShieldCheck, Sliders, Trash2 } from 'lucide-react';
 import { useOutletContext } from 'react-router-dom';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -15,7 +15,7 @@ export function SettingsPage() {
   const queryClient = useQueryClient();
   const { addToast } = useAppStore();
 
-  const [tab, setTab] = useState<'companies' | 'settings' | 'security'>('companies');
+  const [tab, setTab] = useState<'companies' | 'settings' | 'security' | 'diagnostics'>('companies');
   const [compName, setCompName] = useState('');
   const [compCode, setCompCode] = useState('');
   const [compCurrency, setCompCurrency] = useState('USD');
@@ -54,6 +54,20 @@ export function SettingsPage() {
   const { data: passkeysRes } = useQuery({
     queryKey: ['auth-passkeys'],
     queryFn: () => apiRequest<Array<{ id: string; label: string; created_at: string }>>('/auth/passkeys'),
+  });
+
+  const { data: healthRes, isFetching: healthFetching, refetch: refetchHealth } = useQuery({
+    queryKey: ['system-health'],
+    queryFn: () =>
+      apiRequest<{
+        overall: string;
+        php_version: string;
+        laravel_version: string;
+        environment: string;
+        checks: Record<string, { status: string; driver?: string; error?: string | null; trace_context?: string; otlp_exporter?: string }>;
+        checked_at: string;
+      }>('/system/health'),
+    enabled: tab === 'diagnostics',
   });
 
   const [ssoName, setSsoName] = useState('Google Workspace SSO');
@@ -157,6 +171,7 @@ export function SettingsPage() {
           { id: 'companies', label: 'Companies & Entities', icon: Building2 },
           { id: 'settings', label: 'Hierarchical Settings', icon: Sliders },
           { id: 'security', label: 'MFA & API Tokens', icon: ShieldCheck },
+          { id: 'diagnostics', label: 'System Diagnostics', icon: Activity },
         ].map((t) => (
           <Button
             key={t.id}
@@ -535,6 +550,48 @@ export function SettingsPage() {
               Update Password & Revoke Other Tokens
             </Button>
           </Card>
+        </div>
+      )}
+
+      {tab === 'diagnostics' && (
+        <div className="space-y-4">
+          <Card className="p-5 flex flex-wrap items-center justify-between gap-3">
+            <div className="space-y-1">
+              <div className="flex items-center gap-2">
+                <h2 className="text-sm font-semibold text-slate-900">Runtime Infrastructure Telemetry</h2>
+                {healthRes?.data && (
+                  <Badge variant={healthRes.data.overall === 'healthy' ? 'success' : 'warning'}>
+                    {healthRes.data.overall}
+                  </Badge>
+                )}
+              </div>
+              {healthRes?.data && (
+                <p className="text-xs text-slate-500">
+                  PHP {healthRes.data.php_version} · Laravel {healthRes.data.laravel_version} · Env: {healthRes.data.environment}
+                </p>
+              )}
+            </div>
+            <Button size="sm" variant="outline" loading={healthFetching} onClick={() => refetchHealth()}>
+              <RefreshCw className="h-3.5 w-3.5" /> Refresh Diagnostics
+            </Button>
+          </Card>
+
+          {healthRes?.data?.checks && (
+            <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+              {Object.entries(healthRes.data.checks).map(([key, check]) => (
+                <Card key={key} className="p-4 space-y-2 text-xs">
+                  <div className="flex items-center justify-between">
+                    <span className="font-semibold capitalize text-slate-900">{key}</span>
+                    <Badge variant={check.status === 'unhealthy' ? 'danger' : 'success'}>{check.status}</Badge>
+                  </div>
+                  {check.driver && <p className="font-mono text-slate-500">Driver: {check.driver}</p>}
+                  {check.trace_context && <p className="font-mono text-slate-500">Trace: {check.trace_context}</p>}
+                  {check.otlp_exporter && <p className="font-mono text-slate-500">OTLP: {check.otlp_exporter}</p>}
+                  {check.error && <p className="text-rose-600">{check.error}</p>}
+                </Card>
+              ))}
+            </div>
+          )}
         </div>
       )}
     </div>

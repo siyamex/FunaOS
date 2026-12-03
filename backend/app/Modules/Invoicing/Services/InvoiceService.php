@@ -3,6 +3,7 @@
 namespace App\Modules\Invoicing\Services;
 
 use App\Core\Audit\Services\AuditLogService;
+use App\Core\Notifications\Services\NotificationService;
 use App\Core\Shared\Decimal;
 use App\Core\Shared\DomainEventDispatcher;
 use App\Core\Shared\Exceptions\DomainException;
@@ -15,7 +16,7 @@ use App\Modules\Invoicing\Models\InvoiceLine;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Shared invoice creation, posting, and credit/debit note reversal workflows.
+ * Shared invoice creation, posting, credit/debit reversal, and AR dunning workflows.
  */
 final class InvoiceService
 {
@@ -23,6 +24,7 @@ final class InvoiceService
         private readonly AccountingService $accounting,
         private readonly AuditLogService $audit,
         private readonly DomainEventDispatcher $events,
+        private readonly NotificationService $notifications,
     ) {}
 
     /**
@@ -240,5 +242,101 @@ final class InvoiceService
         );
 
         return $note;
+    }
+
+    /**
+     * Send an overdue AR dunning notification and audit trail entry for an open customer invoice.
+     *
+     * @return array<string, mixed>
+     */
+    public function dispatchDunningReminder(
+        Invoice $invoice,
+        User $actor,
+        ?string $note = null,
+        ?Company $company = null,
+    ): array {
+        $invoice->loadMissing('contact:id,name,email');
+        $daysOverdue = $invoice->due_date
+            ? max(0, (int) $invoice->due_date->startOfDay()->diffInDays(now()->startOfDay(), false))
+            : 0;
+        $amountDue = Decimal::round((string) $invoice->amount_due, 2);
+        $contactName = $invoice->contact?->name ?? 'Customer';
+        $tenantId = $company?->tenant_id ?? $invoice->tenant_id;
+        $companyId = $company?->id ?? $invoice->company_id;
+
+        $this->notifications->send(
+            recipient: $actor,
+            title: "AR Dunning: {$invoice->invoice_number}",
+            body: "Reminder issued to {$contactName} for {$invoice->currency_code} {$amountDue} ({$daysOverdue} days overdue).",
+            type: 'invoicing_dunning',
+            severity: $daysOverdue > 0 ? 'warning' : 'info',
+            actionUrl: '/invoicing',
+            companyId: $companyId,
+            data: [
+                'invoice_id' => $invoice->id,
+                'invoice_number' => $invoice->invoice_number,
+                'days_overdue' => $daysOverdue,
+            ],
+        );
+
+        $this->audit->record(
+            event: 'invoicing.dunning.sent',
+            auditableType: 'invoice',
+            auditableId: $invoice->id,
+            newValues: [
+                'invoice_number' => $invoice->invoice_number,
+                'contact_name' => $contactName,
+                'amount_due' => $amountDue,
+                'days_overdue' => $daysOverdue,
+                'note' => $note,
+            ],
+            tenantId: $tenantId,
+            companyId: $companyId,
+            actor: $actor,
+        );
+
+        return [
+            'id' => $invoice->id,
+            'invoice_number' => $invoice->invoice_number,
+            'contact_name' => $contactName,
+            'due_date' => $invoice->due_date?->toDateString(),
+            'amount_due' => $amountDue,
+            'days_overdue' => $daysOverdue,
+        ];
+    }
+
+    /**
+     * Dispatch AR dunning reminders for all open overdue customer invoices in a company.
+     *
+     * @return array{reminded_count: int, total_overdue_amount: string, invoices: array<int, array<string, mixed>>}
+     */
+    public function runOverdueDunning(Company $company, User $actor): array
+    {
+        $today = now()->toDateString();
+
+        $overdue = Invoice::query()
+            ->withoutGlobalScopes()
+            ->with('contact:id,name,email')
+            ->where('company_id', $company->id)
+            ->where('invoice_type', 'customer_invoice')
+            ->whereIn('status', ['posted', 'partial'])
+            ->whereDate('due_date', '<', $today)
+            ->orderBy('due_date')
+            ->get()
+            ->filter(fn (Invoice $inv) => Decimal::comp((string) $inv->amount_due, '0') > 0);
+
+        $items = [];
+        $totalOverdue = '0.000000';
+
+        foreach ($overdue as $invoice) {
+            $items[] = $this->dispatchDunningReminder($invoice, $actor, null, $company);
+            $totalOverdue = Decimal::add($totalOverdue, (string) $invoice->amount_due);
+        }
+
+        return [
+            'reminded_count' => count($items),
+            'total_overdue_amount' => Decimal::round($totalOverdue, 2),
+            'invoices' => $items,
+        ];
     }
 }

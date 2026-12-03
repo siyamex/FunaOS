@@ -9,7 +9,6 @@ use App\Core\Shared\CsvExport;
 use App\Core\Shared\Decimal;
 use App\Core\Shared\Exceptions\DomainException;
 use App\Core\Tenancy\CompanyContext;
-use App\Models\User;
 use App\Modules\Accounting\Services\AccountingService;
 use App\Modules\Contacts\Models\Contact;
 use App\Modules\Invoicing\Models\Invoice;
@@ -234,7 +233,12 @@ class InvoicingController
             );
         }
 
-        $summary = $this->dispatchDunningReminder($invoice, $request->user(), $data['note'] ?? null);
+        $summary = $this->invoices->dispatchDunningReminder(
+            $invoice,
+            $request->user(),
+            $data['note'] ?? null,
+            $this->context->company(),
+        );
 
         return response()->json(['data' => $summary]);
     }
@@ -242,73 +246,10 @@ class InvoicingController
     public function runDunning(Request $request): JsonResponse
     {
         $this->ensureEnabled();
-        $today = now()->toDateString();
-
-        $overdue = Invoice::query()
-            ->with('contact:id,name,email')
-            ->where('invoice_type', 'customer_invoice')
-            ->whereIn('status', ['posted', 'partial'])
-            ->whereDate('due_date', '<', $today)
-            ->orderBy('due_date')
-            ->get()
-            ->filter(fn (Invoice $inv) => Decimal::comp((string) $inv->amount_due, '0') > 0);
-
-        $items = [];
-        $totalOverdue = '0.000000';
-
-        foreach ($overdue as $invoice) {
-            $items[] = $this->dispatchDunningReminder($invoice, $request->user());
-            $totalOverdue = Decimal::add($totalOverdue, (string) $invoice->amount_due);
-        }
 
         return response()->json([
-            'data' => [
-                'reminded_count' => count($items),
-                'total_overdue_amount' => Decimal::round($totalOverdue, 2),
-                'invoices' => $items,
-            ],
+            'data' => $this->invoices->runOverdueDunning($this->context->company(), $request->user()),
         ]);
-    }
-
-    private function dispatchDunningReminder(Invoice $invoice, User $actor, ?string $note = null): array
-    {
-        $daysOverdue = $invoice->due_date
-            ? max(0, (int) $invoice->due_date->startOfDay()->diffInDays(now()->startOfDay(), false))
-            : 0;
-        $amountDue = Decimal::round((string) $invoice->amount_due, 2);
-        $contactName = $invoice->contact?->name ?? 'Customer';
-
-        $this->notifications->send(
-            recipient: $actor,
-            title: "AR Dunning: {$invoice->invoice_number}",
-            body: "Reminder issued to {$contactName} for {$invoice->currency_code} {$amountDue} ({$daysOverdue} days overdue).",
-            type: 'invoicing_dunning',
-            severity: $daysOverdue > 0 ? 'warning' : 'info',
-            actionUrl: '/invoicing',
-            companyId: $invoice->company_id,
-            data: [
-                'invoice_id' => $invoice->id,
-                'invoice_number' => $invoice->invoice_number,
-                'days_overdue' => $daysOverdue,
-            ],
-        );
-
-        $this->audit->record('invoicing.dunning.sent', 'invoice', $invoice->id, null, [
-            'invoice_number' => $invoice->invoice_number,
-            'contact_name' => $contactName,
-            'amount_due' => $amountDue,
-            'days_overdue' => $daysOverdue,
-            'note' => $note,
-        ]);
-
-        return [
-            'id' => $invoice->id,
-            'invoice_number' => $invoice->invoice_number,
-            'contact_name' => $contactName,
-            'due_date' => $invoice->due_date?->toDateString(),
-            'amount_due' => $amountDue,
-            'days_overdue' => $daysOverdue,
-        ];
     }
 
     public function printable(string $id): JsonResponse

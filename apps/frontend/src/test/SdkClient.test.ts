@@ -83,6 +83,22 @@ describe('@funaos/sdk FunaClient', () => {
     await client.billHealthcareEncounter('enc-1', { fee: 180 });
     await client.billEducationEnrollment('enr-1');
     await client.createGrantBudgetLine('prg-1', { category: 'Equipment', allocated_amount: 5000 });
+    await client.getPublicWebsiteIndex();
+    await client.getSystemHealth();
+    await client.verifyAuditChain();
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      'http://127.0.0.1:18000/api/v1/website/public',
+      expect.objectContaining({}),
+    );
+    expect(fetchMock).toHaveBeenCalledWith(
+      'http://127.0.0.1:18000/api/v1/system/health',
+      expect.objectContaining({}),
+    );
+    expect(fetchMock).toHaveBeenCalledWith(
+      'http://127.0.0.1:18000/api/v1/audit-logs/verify',
+      expect.objectContaining({}),
+    );
 
     expect(fetchMock).toHaveBeenCalledWith(
       'http://127.0.0.1:18000/api/v1/accounting/assets/ast-1/dispose',

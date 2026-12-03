@@ -625,63 +625,12 @@ class SalesController
     public function billSubscription(string $id): JsonResponse
     {
         $this->ensureEnabled();
-        $company = $this->context->company();
-
-        $result = DB::transaction(function () use ($id, $company) {
-            /** @var SalesSubscription $sub */
-            $sub = SalesSubscription::query()->lockForUpdate()->findOrFail($id);
-            if ($sub->status !== 'active') {
-                throw new DomainException('Only active subscriptions can be billed.', 'SUBSCRIPTION_NOT_ACTIVE', 422);
-            }
-
-            $seq = Invoice::query()->withoutGlobalScopes()->where('company_id', $company->id)->count() + 1;
-            $subTotal = Decimal::round((string) $sub->recurring_amount, 2);
-            $taxTotal = Decimal::round(Decimal::div(Decimal::mul($subTotal, (string) $sub->tax_rate_percent), '100'), 2);
-            $grand = Decimal::add($subTotal, $taxTotal);
-
-            $invoice = Invoice::query()->create([
-                'invoice_number' => sprintf('INV-%s-%05d', now()->format('Y'), $seq),
-                'invoice_type' => 'customer_invoice',
-                'contact_id' => $sub->contact_id,
-                'status' => 'draft',
-                'issue_date' => now()->toDateString(),
-                'due_date' => now()->addDays(14)->toDateString(),
-                'currency_code' => $sub->currency_code,
-                'subtotal' => Decimal::normalize($subTotal),
-                'tax_total' => Decimal::normalize($taxTotal),
-                'grand_total' => $grand,
-                'amount_paid' => '0.000000',
-                'amount_due' => $grand,
-                'notes' => "Recurring cycle billing for {$sub->subscription_number} ({$sub->plan_name})",
-            ]);
-
-            InvoiceLine::query()->create([
-                'invoice_id' => $invoice->id,
-                'description' => "{$sub->plan_name} ({$sub->billing_cycle})",
-                'quantity' => '1.000000',
-                'unit_price' => Decimal::normalize($subTotal),
-                'tax_rate_percent' => $sub->tax_rate_percent,
-                'line_subtotal' => Decimal::normalize($subTotal),
-                'line_tax' => Decimal::normalize($taxTotal),
-                'line_total' => $grand,
-            ]);
-
-            $nextDate = match ($sub->billing_cycle) {
-                'quarterly' => $sub->next_billing_date->copy()->addMonths(3),
-                'annual' => $sub->next_billing_date->copy()->addYear(),
-                default => $sub->next_billing_date->copy()->addMonth(),
-            };
-
-            $sub->update([
-                'next_billing_date' => $nextDate->toDateString(),
-                'last_billed_at' => now(),
-                'cycles_billed' => $sub->cycles_billed + 1,
-            ]);
-
-            return ['subscription' => $sub->fresh()->load('contact:id,name,email'), 'invoice' => $invoice->load('lines', 'contact')];
-        });
-
-        $this->audit->record('sales.subscription.billed', 'sales_subscription', $id, null, ['invoice_number' => $result['invoice']->invoice_number]);
+        $subscription = SalesSubscription::query()->findOrFail($id);
+        $result = $this->salesOrders->billSubscription(
+            subscription: $subscription,
+            company: $this->context->company(),
+            actor: $this->context->user(),
+        );
 
         return response()->json(['data' => $result], 201);
     }

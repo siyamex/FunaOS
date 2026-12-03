@@ -48,6 +48,8 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
     Route::get('/health', [BootstrapController::class, 'publicHealth']);
+    Route::get('/website/public', [WebsiteController::class, 'publicIndex']);
+    Route::get('/website/public/posts/{slug}', [WebsiteController::class, 'publicShowPost']);
     Route::get('/website/public/{slug}', [WebsiteController::class, 'publicShow']);
 
     Route::prefix('auth')->group(function () {

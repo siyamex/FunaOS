@@ -300,5 +300,14 @@ test.describe('FunaOS End-to-End Business Workflows', () => {
     const slugMatch = pageTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-');
     await page.goto(`/site/${slugMatch}`);
     await expect(page.getByRole('heading', { name: 'Unified ERP Platform' })).toBeVisible({ timeout: 10000 });
+
+    await page.goto('/site');
+    await expect(page.getByRole('heading', { name: 'Published Pages' })).toBeVisible({ timeout: 10000 });
+    await expect(page.getByText(pageTitle)).toBeVisible({ timeout: 10000 });
+
+    await page.goto('/settings');
+    await page.getByRole('button', { name: /System Diagnostics/i }).click();
+    await expect(page.getByText('Runtime Infrastructure Telemetry')).toBeVisible({ timeout: 10000 });
+    await expect(page.getByText(/Driver:/i).first()).toBeVisible({ timeout: 10000 });
   });
 });

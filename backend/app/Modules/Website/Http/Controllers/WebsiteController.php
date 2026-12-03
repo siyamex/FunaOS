@@ -155,6 +155,28 @@ class WebsiteController
         return response()->json(['data' => $page->fresh()]);
     }
 
+    public function publicIndex(Request $request): JsonResponse
+    {
+        $pagesQuery = WebsitePage::query()->withoutGlobalScopes()
+            ->where('status', 'published')
+            ->orderBy('slug');
+        $postsQuery = WebsitePost::query()->withoutGlobalScopes()
+            ->where('status', 'published')
+            ->orderByDesc('published_at');
+
+        if ($companyId = $request->query('company_id')) {
+            $pagesQuery->where('company_id', $companyId);
+            $postsQuery->where('company_id', $companyId);
+        }
+
+        return response()->json([
+            'data' => [
+                'pages' => $pagesQuery->get(),
+                'posts' => $postsQuery->get(),
+            ],
+        ]);
+    }
+
     public function publicShow(Request $request, string $slug): JsonResponse
     {
         $query = WebsitePage::query()->withoutGlobalScopes()
@@ -172,7 +194,39 @@ class WebsiteController
             ], 404);
         }
 
-        return response()->json(['data' => $page]);
+        $posts = WebsitePost::query()->withoutGlobalScopes()
+            ->where('company_id', $page->company_id)
+            ->where('status', 'published')
+            ->orderByDesc('published_at')
+            ->limit(6)
+            ->get();
+
+        return response()->json([
+            'data' => [
+                ...$page->toArray(),
+                'posts' => $posts,
+            ],
+        ]);
+    }
+
+    public function publicShowPost(Request $request, string $slug): JsonResponse
+    {
+        $query = WebsitePost::query()->withoutGlobalScopes()
+            ->where('slug', $slug)
+            ->where('status', 'published');
+
+        if ($companyId = $request->query('company_id')) {
+            $query->where('company_id', $companyId);
+        }
+
+        $post = $query->first();
+        if (! $post) {
+            return response()->json([
+                'error' => ['code' => 'POST_NOT_FOUND', 'message' => 'Published blog post not found.'],
+            ], 404);
+        }
+
+        return response()->json(['data' => $post]);
     }
 
     public function storePost(Request $request): JsonResponse

@@ -335,4 +335,17 @@ export class FunaClient {
       body: JSON.stringify(payload),
     });
   }
+
+  getPublicWebsiteIndex() {
+    return this.request<{
+      data: {
+        pages: Array<{ id: string; slug: string; title: string; seo_title?: string | null; seo_description?: string | null }>;
+        posts: Array<{ id: string; slug: string; title: string; excerpt?: string | null; body: string; published_at?: string | null }>;
+      };
+    }>('/website/public');
+  }
+
+  verifyAuditChain() {
+    return this.request<{ data: { valid: boolean; checked_count: number; broken_at_id: number | null } }>('/audit-logs/verify');
+  }
 }

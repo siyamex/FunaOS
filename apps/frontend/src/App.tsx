@@ -81,6 +81,7 @@ export function App() {
         <Suspense fallback={<PageFallback />}>
           <Routes>
             <Route path="/login" element={<LoginPage />} />
+            <Route path="/site" element={<PublicSitePage />} />
             <Route path="/site/:slug" element={<PublicSitePage />} />
             <Route
               path="/"

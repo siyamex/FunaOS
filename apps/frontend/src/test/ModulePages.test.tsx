@@ -3361,4 +3361,73 @@ describe('Phase 10 Frontend Modules & Financial Extensions', () => {
       );
     });
   });
+
+  it('PublicSitePage /site renders published pages directory and blog feed, and SettingsPage loads System Diagnostics', async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/website/public')) {
+        return jsonResponse({
+          pages: [{ id: 'p-1', slug: 'customer-hub', title: 'Customer Hub', seo_description: 'Self-service landing page.', status: 'published' }],
+          posts: [{ id: 'post-1', slug: 'q4-release', title: 'Q4 Platform Release', excerpt: 'Billing & CMS updates.', body: 'Details', status: 'published' }],
+        });
+      }
+      if (url.endsWith('/system/health')) {
+        return jsonResponse({
+          overall: 'healthy',
+          php_version: '8.4.1',
+          laravel_version: '12.0.0',
+          environment: 'production',
+          checks: {
+            database: { status: 'healthy', driver: 'pgsql', error: null },
+            cache: { status: 'healthy', driver: 'redis' },
+            observability: { status: 'active', trace_context: 'w3c_traceparent', otlp_exporter: 'enabled' },
+          },
+          checked_at: '2026-12-03T10:00:00Z',
+        });
+      }
+      return jsonResponse([]);
+    });
+
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={['/site']}>
+          <Routes>
+            <Route path="/site" element={<PublicSitePage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText('Customer Hub')).toBeInTheDocument();
+    expect(screen.getByText('Q4 Platform Release')).toBeInTheDocument();
+
+    renderWithQuery(
+      <Routes>
+        <Route
+          element={
+            <Outlet
+              context={{
+                bootstrap: {
+                  user: { id: 'u1', name: 'Admin', email: 'admin@funaos.local', mfa_enabled: false },
+                  active_company: { id: 'comp-1', name: 'Acme HQ', code: 'ACME' },
+                },
+              }}
+            />
+          }
+        >
+          <Route path="*" element={<SettingsPage />} />
+        </Route>
+      </Routes>,
+    );
+
+    await user.click(await screen.findByRole('button', { name: /System Diagnostics/i }));
+    expect(await screen.findByText('Runtime Infrastructure Telemetry')).toBeInTheDocument();
+    expect(screen.getByText(/Driver: pgsql/i)).toBeInTheDocument();
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith('/api/v1/system/health', expect.anything());
+    });
+  });
 });

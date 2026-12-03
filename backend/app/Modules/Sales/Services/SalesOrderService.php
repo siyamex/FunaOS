@@ -4,19 +4,23 @@ namespace App\Modules\Sales\Services;
 
 use App\Core\Audit\Services\AuditLogService;
 use App\Core\Shared\Decimal;
+use App\Core\Shared\Exceptions\DomainException;
 use App\Core\Tenancy\Models\Company;
 use App\Models\User;
 use App\Modules\Contacts\Models\Contact;
 use App\Modules\Inventory\Models\Warehouse;
 use App\Modules\Inventory\Services\InventoryService;
+use App\Modules\Invoicing\Models\Invoice;
+use App\Modules\Invoicing\Services\InvoiceService;
 use App\Modules\Products\Models\Product;
 use App\Modules\Products\Services\PriceListService;
 use App\Modules\Sales\Models\SalesOrder;
 use App\Modules\Sales\Models\SalesOrderLine;
+use App\Modules\Sales\Models\SalesSubscription;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Shared quotation creation, line pricing resolution, and revision helper.
+ * Shared quotation creation, line pricing resolution, and subscription billing helper.
  */
 final class SalesOrderService
 {
@@ -24,6 +28,7 @@ final class SalesOrderService
         private readonly InventoryService $inventory,
         private readonly PriceListService $priceLists,
         private readonly AuditLogService $audit,
+        private readonly InvoiceService $invoices,
     ) {}
 
     /**
@@ -143,5 +148,67 @@ final class SalesOrderService
         }
 
         return ['subtotal' => $subtotal, 'tax_total' => $taxTotal, 'lines' => $computedLines];
+    }
+
+    /**
+     * Bill one billing cycle for an active subscription and advance next_billing_date.
+     *
+     * @return array{subscription: SalesSubscription, invoice: Invoice}
+     */
+    public function billSubscription(SalesSubscription $subscription, Company $company, ?User $actor = null): array
+    {
+        $result = DB::transaction(function () use ($subscription, $company, $actor) {
+            /** @var SalesSubscription $sub */
+            $sub = SalesSubscription::query()->withoutGlobalScopes()->lockForUpdate()->findOrFail($subscription->id);
+            if ($sub->status !== 'active') {
+                throw new DomainException('Only active subscriptions can be billed.', 'SUBSCRIPTION_NOT_ACTIVE', 422);
+            }
+
+            $contact = Contact::query()->withoutGlobalScopes()->findOrFail($sub->contact_id);
+            $invoice = $this->invoices->createInvoice(
+                company: $company,
+                contact: $contact,
+                invoiceType: 'customer_invoice',
+                lines: [[
+                    'description' => "{$sub->plan_name} ({$sub->billing_cycle})",
+                    'quantity' => '1.000000',
+                    'unit_price' => (string) $sub->recurring_amount,
+                    'tax_rate_percent' => (string) $sub->tax_rate_percent,
+                ]],
+                issueDate: now()->toDateString(),
+                dueDate: now()->addDays(14)->toDateString(),
+                notes: "Recurring cycle billing for {$sub->subscription_number} ({$sub->plan_name})",
+                actor: $actor,
+            );
+
+            $nextDate = match ($sub->billing_cycle) {
+                'quarterly' => $sub->next_billing_date->copy()->addMonths(3),
+                'annual' => $sub->next_billing_date->copy()->addYear(),
+                default => $sub->next_billing_date->copy()->addMonth(),
+            };
+
+            $sub->update([
+                'next_billing_date' => $nextDate->toDateString(),
+                'last_billed_at' => now(),
+                'cycles_billed' => $sub->cycles_billed + 1,
+            ]);
+
+            return [
+                'subscription' => $sub->fresh()->load('contact:id,name,email'),
+                'invoice' => $invoice->load('lines', 'contact'),
+            ];
+        });
+
+        $this->audit->record(
+            event: 'sales.subscription.billed',
+            auditableType: 'sales_subscription',
+            auditableId: $subscription->id,
+            newValues: ['invoice_number' => $result['invoice']->invoice_number],
+            tenantId: $company->tenant_id,
+            companyId: $company->id,
+            actor: $actor,
+        );
+
+        return $result;
     }
 }

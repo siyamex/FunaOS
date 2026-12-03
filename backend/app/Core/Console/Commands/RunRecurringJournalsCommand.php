@@ -49,7 +49,7 @@ final class RunRecurringJournalsCommand extends Command
             $tenant = Tenant::query()->find($company->tenant_id);
             $actor = User::query()
                 ->where('tenant_id', $company->tenant_id)
-                ->where('is_active', true)
+                ->where('status', 'active')
                 ->orderBy('created_at')
                 ->first();
 
