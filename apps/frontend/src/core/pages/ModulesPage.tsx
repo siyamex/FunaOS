@@ -1,13 +1,13 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, Lock, Settings2, Trash2 } from 'lucide-react';
+import { CheckCircle2, Download, Lock, Settings2, Trash2 } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Dialog, DialogContent } from '@/components/ui/Dialog';
 import { Input, Label } from '@/components/ui/Input';
 import { AppIcon } from '@/core/shell/IconMap';
-import { apiRequest } from '@/lib/api';
+import { apiDownload, apiRequest } from '@/lib/api';
 import { useAppStore } from '@/store/useAppStore';
 import type { ModuleInfo } from '@/types/core';
 
@@ -73,11 +73,26 @@ export function ModulesPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-bold tracking-tight text-slate-900">Application Module Center</h1>
-        <p className="text-sm text-slate-500">
-          Install, enable, configure, inspect dependencies, and safely uninstall platform modules.
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold tracking-tight text-slate-900">Application Module Center</h1>
+          <p className="text-sm text-slate-500">
+            Install, enable, configure, inspect dependencies, and safely uninstall platform modules.
+          </p>
+        </div>
+        <Button
+          variant="outline"
+          onClick={async () => {
+            try {
+              await apiDownload('/modules/export', 'funaos-modules.csv');
+              addToast({ title: 'Module registry CSV downloaded', variant: 'success' });
+            } catch (e) {
+              addToast({ title: 'Export failed', description: (e as Error).message, variant: 'error' });
+            }
+          }}
+        >
+          <Download className="h-4 w-4" /> Export Modules CSV
+        </Button>
       </div>
 
       {isLoading ? (

@@ -56,12 +56,15 @@
 | **Documents Index CSV & Webhook Secret Rotation / CSV** | Filter-aware Documents Knowledge Index CSV export & download audit trail (`DocumentsController::exportCsv` + `DocumentsPage`) and Outbound Webhook signing secret rotation returning `signing_secret` once + Webhooks CSV export (`WebhookController::rotateSecret`/`exportCsv` + `WebhooksPage`) | Complete | Phase44DocumentsAndWebhooksTest + Vitest + Vite build |
 | **Collaboration Channel CSV & Partner Portal Statement CSV** | Formula-sanitized Team Channel transcript CSV export & collaboration audit events (`CollaborationController::exportChannelCsv` + `CollaborationPage`) and Partner Portal unified Invoices/Orders/Tickets statement CSV export (`PortalController::exportStatementCsv` + `PortalPage`) | Complete | Phase45CollaborationAndPortalTest + Vitest + Vite build |
 | **AI Action Rejection / CSV Export & IAM Access Matrix CSV** | Pending AI action rejection with `INVALID_AI_ACTION_STATE` guard & filtered logs CSV export (`AiController::reject`/`exportLogsCsv` + `AiPage`) and Tenant IAM Users/Companies/Roles/MFA access matrix CSV export (`IamController::exportUsersCsv` + `IamUsersPage`) | Complete | Phase46AiAndIamExportsTest + Vitest + Vite build |
+| **Marketplace Uninstall / Catalog CSV & Masked Settings CSV** | Marketplace package uninstall with `PACKAGE_NOT_INSTALLED` guard & catalog installation CSV export (`MarketplaceController::uninstall`/`exportCsv` + `MarketplacePage`) plus hierarchical Effective Settings CSV export preserving `[ENCRYPTED]` masking (`SettingsController::exportCsv` + `SettingsPage`) | Complete | Phase47MarketplaceAndSettingsTest + Vitest + Vite build |
+| **Platform Admin CSV Exports (Companies, Modules & IAM Roles)** | Formula-sanitized Companies & Departments CSV (`CompanyController::exportCsv` + `SettingsPage`), Module Registry CSV (`ModuleController::exportCsv` + `ModulesPage`), and RBAC Roles & Permissions Matrix CSV (`IamController::exportRolesCsv` + `IamRolesPage`) with full audit logs | Complete | Phase48AdminAndRolesExportsTest + Vitest + Vite build |
+| **Website CMS Export, Reports Audit & SDK / 100% Page Coverage** | Website CMS Pages & Blog Posts CSV export (`WebsiteController::exportCsv` + `WebsiteBuilderPage`), `reports.saved` / `reports.exported` audit trail + nullable empty config fix (`ReportsController`), `@funaos/sdk` typed helper & CSV expansion, and 100% Vitest coverage across all 41 frontend Page components | Complete | Phase49WebsiteAndReportsAuditTest + Vitest (41/41 pages) + SDK tsc + Vite build |
 
 ## 2. Verification Summary (2026-12-03)
 
 - **Backend Migrations & Seeders**: `php artisan migrate:fresh --seed` passed across all 19 migrations cleanly.
-- **Backend Tests**: `php artisan test` — **112 passed (1,351 assertions)** in `115.87s` across Unit & Feature suites (SQLite `:memory:`).
-- **Frontend & SDK Verification**: `npm test` (Vitest) — **70 passed** across 2 test files; `npm run build` (`tsc -b && vite build`) transformed **2,239 modules** cleanly in `5.77s` with zero warnings.
+- **Backend Tests**: `php artisan test` — **116 passed (1,418 assertions)** in `94.21s` across Unit & Feature suites (SQLite `:memory:`).
+- **Frontend & SDK Verification**: `npm test` (Vitest) — **76 passed** across 2 test files covering **100% (41 / 41)** frontend Page components; `npm run build` (`tsc -b && vite build`) transformed **2,239 modules** cleanly in `4.23s` with zero warnings; `@funaos/sdk` (`tsc --noEmit`) passed cleanly.
 
 ## 3. Remaining Environment & Optional Future Items
 

@@ -4,6 +4,7 @@ namespace App\Modules\Website\Http\Controllers;
 
 use App\Core\Audit\Services\AuditLogService;
 use App\Core\ModuleEngine\Services\ModuleRegistry;
+use App\Core\Shared\CsvExport;
 use App\Core\Shared\Exceptions\DomainException;
 use App\Core\Tenancy\CompanyContext;
 use App\Modules\Website\Models\WebsitePage;
@@ -11,6 +12,7 @@ use App\Modules\Website\Models\WebsitePost;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class WebsiteController
 {
@@ -30,6 +32,45 @@ class WebsiteController
                 'posts' => WebsitePost::query()->orderByDesc('created_at')->get(),
             ],
         ]);
+    }
+
+    public function exportCsv(): StreamedResponse
+    {
+        $this->ensureEnabled();
+
+        $rows = [];
+        foreach (WebsitePage::query()->orderBy('slug')->get() as $page) {
+            $rows[] = [
+                'page',
+                $page->slug,
+                $page->title,
+                $page->locale,
+                $page->status,
+                'v' . $page->version,
+                $page->updated_at?->toIso8601String() ?? '',
+            ];
+        }
+        foreach (WebsitePost::query()->orderByDesc('created_at')->get() as $post) {
+            $rows[] = [
+                'post',
+                $post->slug,
+                $post->title,
+                'en',
+                $post->status,
+                'v1',
+                $post->published_at?->toIso8601String() ?? '',
+            ];
+        }
+
+        $this->audit->record('website.content.exported', 'website_page', $this->context->companyId(), null, [
+            'row_count' => count($rows),
+        ]);
+
+        return CsvExport::streamDownload(
+            'website-cms-content-' . now()->format('Y-m-d') . '.csv',
+            ['Kind', 'Slug', 'Title', 'Locale', 'Status', 'Version', 'Published / Updated At'],
+            $rows,
+        );
     }
 
     public function storePage(Request $request): JsonResponse

@@ -5,7 +5,10 @@ import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuditLogsPage } from '@/core/pages/AuditLogsPage';
 import { DashboardPage } from '@/core/pages/DashboardPage';
+import { IamRolesPage } from '@/core/pages/IamRolesPage';
 import { IamUsersPage } from '@/core/pages/IamUsersPage';
+import { ModulesPage } from '@/core/pages/ModulesPage';
+import { SettingsPage } from '@/core/pages/SettingsPage';
 import { WebhooksPage } from '@/core/pages/WebhooksPage';
 import { RecordCommentsPanel } from '@/modules/components/RecordCommentsPanel';
 import { AccountingPage } from '@/modules/pages/AccountingPage';
@@ -29,12 +32,14 @@ import { InventoryPage } from '@/modules/pages/InventoryPage';
 import { InvoicingPage } from '@/modules/pages/InvoicingPage';
 import { ManufacturingPage } from '@/modules/pages/ManufacturingPage';
 import { MarketingPage } from '@/modules/pages/MarketingPage';
+import { MarketplacePage } from '@/modules/pages/MarketplacePage';
 import { PayrollPage } from '@/modules/pages/PayrollPage';
 import { PortalPage } from '@/modules/pages/PortalPage';
 import { PosPage } from '@/modules/pages/PosPage';
 import { ProductsPage } from '@/modules/pages/ProductsPage';
 import { ProjectsPage } from '@/modules/pages/ProjectsPage';
 import { PurchasePage } from '@/modules/pages/PurchasePage';
+import { ReportsPage } from '@/modules/pages/ReportsPage';
 import { SaasAdminPage } from '@/modules/pages/SaasAdminPage';
 import { SalesPage } from '@/modules/pages/SalesPage';
 import { WebsiteBuilderPage } from '@/modules/pages/WebsiteBuilderPage';
@@ -2905,6 +2910,293 @@ describe('Phase 10 Frontend Modules & Financial Extensions', () => {
 
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith('/api/v1/iam/users/export', expect.anything());
+    });
+  });
+
+  it('MarketplacePage uninstalls installed package and exports catalog CSV', async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal('URL', {
+      ...URL,
+      createObjectURL: vi.fn(() => 'blob:mp-csv'),
+      revokeObjectURL: vi.fn(),
+    });
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.endsWith('/marketplace/export')) {
+        return new Response('Slug,Name,License Status\nloc-mv-dhivehi,Maldives Pack,active', {
+          status: 200,
+          headers: { 'Content-Type': 'text/csv' },
+        });
+      }
+      if (url.endsWith('/marketplace/loc-mv-dhivehi/uninstall') && init?.method === 'POST') {
+        return jsonResponse({ uninstalled: true, slug: 'loc-mv-dhivehi' });
+      }
+      if (url.endsWith('/marketplace')) {
+        return jsonResponse([
+          {
+            slug: 'loc-mv-dhivehi',
+            name: 'Maldives Localization',
+            kind: 'localization_pack',
+            publisher: 'FunaOS Official',
+            is_verified: true,
+            version: '1.0.0',
+            price_monthly: '0.00',
+            description: 'MVR & GST defaults',
+            installed_version: '1.0.0',
+          },
+        ]);
+      }
+      return jsonResponse([]);
+    });
+
+    renderWithQuery(<MarketplacePage />);
+    await user.click(await screen.findByRole('button', { name: /Uninstall/i }));
+    await user.click(screen.getByRole('button', { name: /Export Catalog CSV/i }));
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith('/api/v1/marketplace/loc-mv-dhivehi/uninstall', expect.objectContaining({ method: 'POST' }));
+      expect(fetchMock).toHaveBeenCalledWith('/api/v1/marketplace/export', expect.anything());
+    });
+  });
+
+  it('SettingsPage exports masked effective settings CSV', async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal('URL', {
+      ...URL,
+      createObjectURL: vi.fn(() => 'blob:settings-csv'),
+      revokeObjectURL: vi.fn(),
+    });
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.endsWith('/settings/export')) {
+        return new Response('Group,Key,Scope,Encrypted,Effective Value\nbilling,prefix,company,No,INV-', {
+          status: 200,
+          headers: { 'Content-Type': 'text/csv' },
+        });
+      }
+      if (url.endsWith('/settings')) {
+        return jsonResponse([
+          { group: 'billing', key: 'prefix', value: 'INV-', scope: 'company', is_encrypted: false },
+        ]);
+      }
+      return jsonResponse([]);
+    });
+
+    renderWithQuery(
+      <Routes>
+        <Route
+          element={
+            <Outlet
+              context={{
+                bootstrap: {
+                  user: { id: 'u1', name: 'Admin', email: 'admin@funaos.local', mfa_enabled: false },
+                  active_company: { id: 'comp-1', name: 'Acme HQ', code: 'ACME' },
+                },
+              }}
+            />
+          }
+        >
+          <Route path="*" element={<SettingsPage />} />
+        </Route>
+      </Routes>,
+    );
+
+    await user.click(screen.getByRole('button', { name: /Hierarchical Settings/i }));
+    await user.click(await screen.findByRole('button', { name: /Export Settings CSV/i }));
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith('/api/v1/settings/export', expect.anything());
+    });
+  });
+
+  it('IamRolesPage renders roles, runs permission simulator, and exports roles CSV', async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal('URL', {
+      ...URL,
+      createObjectURL: vi.fn(() => 'blob:roles-csv'),
+      revokeObjectURL: vi.fn(),
+    });
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.endsWith('/iam/roles/export')) {
+        return new Response('Role Name,Slug\nAdmin,super-admin', {
+          status: 200,
+          headers: { 'Content-Type': 'text/csv' },
+        });
+      }
+      if (url.endsWith('/iam/roles')) {
+        return jsonResponse([
+          {
+            id: 'role-1',
+            name: 'Super Admin',
+            slug: 'super-admin',
+            description: 'Full control',
+            is_system: true,
+            parent_role: null,
+            permissions: [{ key: 'core.dashboard.view', module_slug: 'core-platform' }],
+          },
+        ]);
+      }
+      return jsonResponse([]);
+    });
+
+    renderWithQuery(
+      <Routes>
+        <Route
+          element={
+            <Outlet
+              context={{
+                bootstrap: {
+                  user: { id: 'u1', name: 'Admin', email: 'admin@funaos.local', mfa_enabled: false },
+                  active_company: { id: 'comp-1', name: 'Acme HQ', code: 'ACME' },
+                  companies: [{ id: 'comp-1', name: 'Acme HQ', code: 'ACME' }],
+                },
+              }}
+            />
+          }
+        >
+          <Route path="*" element={<IamRolesPage />} />
+        </Route>
+      </Routes>,
+    );
+
+    expect(await screen.findByText('Super Admin')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Export Roles CSV/i }));
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith('/api/v1/iam/roles/export', expect.anything());
+    });
+  });
+
+  it('ModulesPage renders module cards and exports module registry CSV', async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal('URL', {
+      ...URL,
+      createObjectURL: vi.fn(() => 'blob:mods-csv'),
+      revokeObjectURL: vi.fn(),
+    });
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.endsWith('/modules/export')) {
+        return new Response('Slug,Name,Status\ncore-platform,Core Platform,enabled', {
+          status: 200,
+          headers: { 'Content-Type': 'text/csv' },
+        });
+      }
+      if (url.endsWith('/modules')) {
+        return jsonResponse([
+          {
+            slug: 'core-platform',
+            name: 'Core Platform Engine',
+            version: '1.0.0',
+            category: 'System',
+            description: 'Multi-company foundation',
+            icon: 'layers',
+            is_core: true,
+            status: 'enabled',
+            dependencies: [],
+            dependents: [],
+            health: { status: 'healthy' },
+            settings_schema: {},
+            config: {},
+          },
+        ]);
+      }
+      return jsonResponse([]);
+    });
+
+    renderWithQuery(<ModulesPage />);
+    expect(await screen.findByText('Core Platform Engine')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Export Modules CSV/i }));
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith('/api/v1/modules/export', expect.anything());
+    });
+  });
+
+  it('ReportsPage runs BI report and exports CSV', async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal('URL', {
+      ...URL,
+      createObjectURL: vi.fn(() => 'blob:rep-csv'),
+      revokeObjectURL: vi.fn(),
+    });
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.endsWith('/reports/run') && init?.method === 'POST') {
+        return jsonResponse({
+          data_source: 'stock_quants',
+          summary: { row_count: 1 },
+          rows: [{ sku: 'SKU-49', quantity_on_hand: '12.00' }],
+        });
+      }
+      if (url.endsWith('/reports/export') && init?.method === 'POST') {
+        return new Response('sku,quantity_on_hand\nSKU-49,12.00', {
+          status: 200,
+          headers: { 'Content-Type': 'text/csv' },
+        });
+      }
+      return jsonResponse([]);
+    });
+
+    renderWithQuery(<ReportsPage />);
+    await user.click(await screen.findByRole('button', { name: /Run Report/i }));
+    expect(await screen.findByText('SKU-49')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Export CSV/i }));
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith('/api/v1/reports/export', expect.objectContaining({ method: 'POST' }));
+    });
+  });
+
+  it('SettingsPage exports companies directory CSV and WebsiteBuilderPage exports CMS CSV', async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal('URL', {
+      ...URL,
+      createObjectURL: vi.fn(() => 'blob:cms-comp-csv'),
+      revokeObjectURL: vi.fn(),
+    });
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.endsWith('/companies/export')) {
+        return new Response('Code,Name\nACME,Acme HQ', { status: 200, headers: { 'Content-Type': 'text/csv' } });
+      }
+      if (url.endsWith('/website/export')) {
+        return new Response('Kind,Slug,Title\npage,home,Home', { status: 200, headers: { 'Content-Type': 'text/csv' } });
+      }
+      if (url.endsWith('/website/overview')) {
+        return jsonResponse({ pages: [], posts: [] });
+      }
+      return jsonResponse([]);
+    });
+
+    renderWithQuery(
+      <Routes>
+        <Route
+          element={
+            <Outlet
+              context={{
+                bootstrap: {
+                  user: { id: 'u1', name: 'Admin', email: 'admin@funaos.local', mfa_enabled: false },
+                  active_company: { id: 'comp-1', name: 'Acme HQ', code: 'ACME' },
+                },
+              }}
+            />
+          }
+        >
+          <Route path="*" element={<SettingsPage />} />
+        </Route>
+      </Routes>,
+    );
+
+    await user.click(await screen.findByRole('button', { name: /Export Companies CSV/i }));
+
+    renderWithQuery(<WebsiteBuilderPage />);
+    await user.click(await screen.findByRole('button', { name: /Export CMS CSV/i }));
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith('/api/v1/companies/export', expect.anything());
+      expect(fetchMock).toHaveBeenCalledWith('/api/v1/website/export', expect.anything());
     });
   });
 });

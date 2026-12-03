@@ -4,12 +4,14 @@ namespace App\Core\Http\Controllers;
 
 use App\Core\Audit\Services\AuditLogService;
 use App\Core\IAM\Services\PermissionEvaluator;
+use App\Core\Shared\CsvExport;
 use App\Core\Tenancy\CompanyContext;
 use App\Core\Tenancy\Models\Company;
 use App\Core\Tenancy\Models\Department;
 use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class CompanyController
 {
@@ -31,6 +33,42 @@ class CompanyController
             : $user->companies()->with('departments')->orderBy('name')->get();
 
         return response()->json(['data' => $companies]);
+    }
+
+    public function exportCsv(Request $request): StreamedResponse
+    {
+        /** @var User $user */
+        $user = $request->user();
+        $canViewAll = $this->permissions->scopeFor($user, 'core.companies.view', $this->context->company()) === 'all';
+
+        $companies = $canViewAll
+            ? Company::query()->with('departments')->orderBy('name')->get()
+            : $user->companies()->with('departments')->orderBy('name')->get();
+
+        $rows = $companies->map(fn (Company $c) => [
+            $c->code,
+            $c->name,
+            $c->currency_code,
+            $c->timezone,
+            $c->country_code,
+            $c->departments->pluck('name')->implode(', '),
+            $c->is_active ? 'active' : 'inactive',
+        ])->all();
+
+        $this->audit->record(
+            event: 'companies.exported',
+            auditableType: 'company',
+            auditableId: $this->context->tenantId(),
+            newValues: ['row_count' => count($rows)],
+            actor: $user,
+            request: $request,
+        );
+
+        return CsvExport::streamDownload(
+            'companies-directory-' . now()->format('Y-m-d') . '.csv',
+            ['Code', 'Name', 'Currency', 'Timezone', 'Country', 'Departments', 'Status'],
+            $rows,
+        );
     }
 
     public function store(Request $request): JsonResponse

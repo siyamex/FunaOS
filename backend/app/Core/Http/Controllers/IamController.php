@@ -360,6 +360,39 @@ class IamController
         return response()->json(['data' => $roles]);
     }
 
+    public function exportRolesCsv(Request $request): StreamedResponse
+    {
+        $roles = Role::query()
+            ->with(['parentRole:id,name,slug', 'permissions:id,key,module_slug'])
+            ->orderByDesc('is_system')
+            ->orderBy('name')
+            ->get();
+
+        $rows = $roles->map(fn (Role $r) => [
+            $r->name,
+            $r->slug,
+            $r->is_system ? 'Yes' : 'No',
+            $r->parentRole?->name ?? '',
+            (string) $r->permissions->count(),
+            $r->permissions->pluck('key')->implode(', '),
+        ])->all();
+
+        $this->audit->record(
+            event: 'iam.roles.exported',
+            auditableType: 'role',
+            auditableId: $this->context->tenantId(),
+            newValues: ['row_count' => count($rows)],
+            actor: $request->user(),
+            request: $request,
+        );
+
+        return CsvExport::streamDownload(
+            'iam-roles-matrix-' . now()->format('Y-m-d') . '.csv',
+            ['Role Name', 'Slug', 'System Role', 'Parent Role', 'Direct Permissions Count', 'Permission Keys'],
+            $rows,
+        );
+    }
+
     public function createRole(Request $request): JsonResponse
     {
         $data = $request->validate([

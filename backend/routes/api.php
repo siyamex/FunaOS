@@ -86,6 +86,7 @@ Route::prefix('v1')->group(function () {
 
         // Companies & Departments
         Route::get('/companies', [CompanyController::class, 'index'])->middleware('permission:core.companies.view');
+        Route::get('/companies/export', [CompanyController::class, 'exportCsv'])->middleware('permission:core.companies.view');
         Route::post('/companies', [CompanyController::class, 'store'])->middleware('permission:core.companies.create');
         Route::patch('/companies/{id}', [CompanyController::class, 'update'])->middleware('permission:core.companies.update');
         Route::post('/companies/{id}/switch', [CompanyController::class, 'switchActive']);
@@ -102,6 +103,7 @@ Route::prefix('v1')->group(function () {
             Route::post('/users/{id}/overrides', [IamController::class, 'setOverride'])->middleware('permission:core.iam.manage');
 
             Route::get('/roles', [IamController::class, 'roles'])->middleware('permission:core.iam.view');
+            Route::get('/roles/export', [IamController::class, 'exportRolesCsv'])->middleware('permission:core.iam.view');
             Route::post('/roles', [IamController::class, 'createRole'])->middleware('permission:core.iam.manage');
             Route::patch('/roles/{id}', [IamController::class, 'updateRole'])->middleware('permission:core.iam.manage');
             Route::get('/permissions', [IamController::class, 'permissions'])->middleware('permission:core.iam.view');
@@ -112,6 +114,7 @@ Route::prefix('v1')->group(function () {
         // Module Management Engine
         Route::prefix('modules')->group(function () {
             Route::get('/', [ModuleController::class, 'index'])->middleware('permission:core.modules.view');
+            Route::get('/export', [ModuleController::class, 'exportCsv'])->middleware('permission:core.modules.view');
             Route::post('/{slug}/install', [ModuleController::class, 'install'])->middleware('permission:core.modules.manage');
             Route::post('/{slug}/enable', [ModuleController::class, 'enable'])->middleware('permission:core.modules.manage');
             Route::post('/{slug}/disable', [ModuleController::class, 'disable'])->middleware('permission:core.modules.manage');
@@ -126,6 +129,7 @@ Route::prefix('v1')->group(function () {
 
         // Settings
         Route::get('/settings', [SettingsController::class, 'index'])->middleware('permission:core.settings.view');
+        Route::get('/settings/export', [SettingsController::class, 'exportCsv'])->middleware('permission:core.settings.view');
         Route::put('/settings', [SettingsController::class, 'update'])->middleware('permission:core.settings.manage');
 
         // Outbound Webhooks (installable non-core module)
@@ -353,7 +357,9 @@ Route::prefix('v1')->group(function () {
         // Phase 7: Marketplace & SaaS Provisioning
         Route::prefix('marketplace')->group(function () {
             Route::get('/', [MarketplaceController::class, 'index'])->middleware('permission:marketplace.listings.view');
+            Route::get('/export', [MarketplaceController::class, 'exportCsv'])->middleware('permission:marketplace.listings.view');
             Route::post('/{slug}/install', [MarketplaceController::class, 'install'])->middleware('permission:marketplace.listings.install');
+            Route::post('/{slug}/uninstall', [MarketplaceController::class, 'uninstall'])->middleware('permission:marketplace.listings.install');
         });
 
         Route::prefix('saas')->group(function () {
@@ -367,6 +373,7 @@ Route::prefix('v1')->group(function () {
         // Website CMS, eCommerce & Data Migration
         Route::prefix('website')->group(function () {
             Route::get('/overview', [WebsiteController::class, 'overview'])->middleware('permission:website.pages.view');
+            Route::get('/export', [WebsiteController::class, 'exportCsv'])->middleware('permission:website.pages.view');
             Route::post('/pages', [WebsiteController::class, 'storePage'])->middleware('permission:website.pages.manage');
             Route::post('/pages/{id}/publish', [WebsiteController::class, 'publishPage'])->middleware('permission:website.pages.manage');
             Route::post('/pages/{id}/unpublish', [WebsiteController::class, 'unpublishPage'])->middleware('permission:website.pages.manage');

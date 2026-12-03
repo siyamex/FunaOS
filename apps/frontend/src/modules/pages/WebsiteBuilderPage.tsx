@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Globe, Plus, CheckCircle2, RotateCcw } from 'lucide-react';
+import { CheckCircle2, Download, Globe, Plus, RotateCcw } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Dialog, DialogContent } from '@/components/ui/Dialog';
 import { Input, Label } from '@/components/ui/Input';
-import { apiRequest } from '@/lib/api';
+import { apiDownload, apiRequest } from '@/lib/api';
 import { useAppStore } from '@/store/useAppStore';
 
 interface WebsiteOverview {
@@ -96,9 +96,24 @@ export function WebsiteBuilderPage() {
           <h1 className="text-xl font-bold tracking-tight text-slate-900">Website Builder & CMS</h1>
           <p className="text-sm text-slate-500">Section-based visual pages, multilingual content, SEO metadata, and versioned publishing.</p>
         </div>
-        <Button onClick={() => setOpen(true)}>
-          <Plus className="h-4 w-4" /> New Page
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="outline"
+            onClick={async () => {
+              try {
+                await apiDownload('/website/export', 'website-cms-content.csv');
+                addToast({ title: 'Website CMS CSV downloaded', variant: 'success' });
+              } catch (e) {
+                addToast({ title: 'Export failed', description: (e as Error).message, variant: 'error' });
+              }
+            }}
+          >
+            <Download className="h-4 w-4" /> Export CMS CSV
+          </Button>
+          <Button onClick={() => setOpen(true)}>
+            <Plus className="h-4 w-4" /> New Page
+          </Button>
+        </div>
       </div>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-2">

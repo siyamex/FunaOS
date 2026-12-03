@@ -2,6 +2,7 @@
 
 namespace App\Modules\Reports\Http\Controllers;
 
+use App\Core\Audit\Services\AuditLogService;
 use App\Core\ModuleEngine\Services\ModuleRegistry;
 use App\Core\Shared\CsvExport;
 use App\Core\Shared\Exceptions\DomainException;
@@ -18,6 +19,7 @@ class ReportsController
         private readonly CompanyContext $context,
         private readonly ModuleRegistry $modules,
         private readonly ReportBuilderService $reports,
+        private readonly AuditLogService $audit,
     ) {}
 
     public function index(): JsonResponse
@@ -35,15 +37,20 @@ class ReportsController
         $data = $request->validate([
             'name' => ['required', 'string', 'max:255'],
             'data_source' => ['required', 'in:invoices,sales_orders,purchase_orders,employees,stock_quants,ar_aging,ap_aging,inventory_valuation'],
-            'config' => ['required', 'array'],
+            'config' => ['nullable', 'array'],
         ]);
 
         $report = SavedReport::query()->create([
             'company_id' => $this->context->companyId(),
             'name' => $data['name'],
             'data_source' => $data['data_source'],
-            'config' => $data['config'],
+            'config' => $data['config'] ?? [],
             'created_by' => $request->user()->id,
+        ]);
+
+        $this->audit->record('reports.saved', 'saved_report', $report->id, null, [
+            'name' => $report->name,
+            'data_source' => $report->data_source,
         ]);
 
         return response()->json(['data' => $report], 201);
@@ -85,6 +92,11 @@ class ReportsController
         $rows = $report['rows'] ?? [];
         $filename = 'funaos-' . preg_replace('/[^a-zA-Z0-9_-]/', '_', $data['data_source']) . '.csv';
         $headers = count($rows) > 0 ? array_keys($rows[0]) : [];
+
+        $this->audit->record('reports.exported', 'report', $this->context->companyId(), null, [
+            'data_source' => $data['data_source'],
+            'row_count' => count($rows),
+        ]);
 
         return CsvExport::streamDownload($filename, $headers, $rows);
     }

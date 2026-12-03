@@ -6,12 +6,14 @@ use App\Core\Audit\Services\AuditLogService;
 use App\Core\ModuleEngine\Services\ModuleManager;
 use App\Core\ModuleEngine\Services\ModuleRegistry;
 use App\Core\Settings\Services\SettingsService;
+use App\Core\Shared\CsvExport;
 use App\Core\Shared\Exceptions\DomainException;
 use App\Core\Tenancy\CompanyContext;
 use App\Modules\Marketplace\Models\MarketplaceListing;
 use App\Modules\Marketplace\Models\TenantMarketplaceInstall;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class MarketplaceController
 {
@@ -38,6 +40,43 @@ class MarketplaceController
         ]);
 
         return response()->json(['data' => $listings]);
+    }
+
+    public function exportCsv(): StreamedResponse
+    {
+        $this->ensureEnabled();
+        $this->seedCatalog();
+
+        $installed = TenantMarketplaceInstall::query()
+            ->where('tenant_id', $this->context->tenantId())
+            ->get()
+            ->keyBy('listing_slug');
+
+        $rows = MarketplaceListing::query()->orderBy('kind')->orderBy('name')->get()->map(function (MarketplaceListing $l) use ($installed) {
+            $inst = $installed->get($l->slug);
+
+            return [
+                $l->slug,
+                $l->name,
+                $l->kind,
+                $l->publisher,
+                $l->version,
+                (string) $l->price_monthly,
+                $l->is_verified ? 'Yes' : 'No',
+                $inst?->installed_version ?? '',
+                $inst?->license_status ?? 'not_installed',
+            ];
+        })->all();
+
+        $this->audit->record('marketplace.catalog.exported', 'marketplace_listing', $this->context->tenantId(), null, [
+            'row_count' => count($rows),
+        ]);
+
+        return CsvExport::streamDownload(
+            'marketplace-catalog-' . now()->format('Y-m-d') . '.csv',
+            ['Slug', 'Name', 'Kind', 'Publisher', 'Version', 'Monthly Price', 'Verified', 'Installed Version', 'License Status'],
+            $rows,
+        );
     }
 
     public function install(Request $request, string $slug): JsonResponse
@@ -67,6 +106,34 @@ class MarketplaceController
         $this->audit->record('marketplace.package.installed', 'marketplace_listing', $listing->slug, null, ['version' => $listing->version]);
 
         return response()->json(['data' => $install], 201);
+    }
+
+    public function uninstall(string $slug): JsonResponse
+    {
+        $this->ensureEnabled();
+        $tenantId = $this->context->tenantId();
+
+        $install = TenantMarketplaceInstall::query()
+            ->where('tenant_id', $tenantId)
+            ->where('listing_slug', $slug)
+            ->first();
+
+        if (! $install) {
+            throw new DomainException(
+                'Marketplace package is not currently installed for this tenant.',
+                'PACKAGE_NOT_INSTALLED',
+                422,
+            );
+        }
+
+        $version = $install->installed_version;
+        $install->delete();
+
+        $this->audit->record('marketplace.package.uninstalled', 'marketplace_listing', $slug, null, [
+            'version' => $version,
+        ]);
+
+        return response()->json(['data' => ['uninstalled' => true, 'slug' => $slug]]);
     }
 
     private function seedCatalog(): void

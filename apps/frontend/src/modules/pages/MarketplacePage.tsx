@@ -1,9 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, Download, ShieldCheck } from 'lucide-react';
+import { CheckCircle2, Download, ShieldCheck, Trash2 } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
-import { apiRequest } from '@/lib/api';
+import { apiDownload, apiRequest } from '@/lib/api';
 import { useAppStore } from '@/store/useAppStore';
 
 interface ListingRow {
@@ -38,11 +38,34 @@ export function MarketplacePage() {
     onError: (e: Error) => addToast({ title: 'Install failed', description: e.message, variant: 'error' }),
   });
 
+  const uninstallMutation = useMutation({
+    mutationFn: (slug: string) => apiRequest(`/marketplace/${slug}/uninstall`, { method: 'POST' }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['marketplace'] });
+      addToast({ title: 'Package uninstalled', variant: 'success' });
+    },
+    onError: (e: Error) => addToast({ title: 'Uninstall failed', description: e.message, variant: 'error' }),
+  });
+
+  const exportCatalogCsv = async () => {
+    try {
+      await apiDownload('/marketplace/export', 'marketplace-catalog.csv');
+      addToast({ title: 'Marketplace catalog CSV downloaded', variant: 'success' });
+    } catch (e) {
+      addToast({ title: 'Export failed', description: (e as Error).message, variant: 'error' });
+    }
+  };
+
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-bold tracking-tight text-slate-900">Application & Localization Marketplace</h1>
-        <p className="text-sm text-slate-500">Install verified industry packs, country localizations, and ecosystem extensions.</p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-bold tracking-tight text-slate-900">Application & Localization Marketplace</h1>
+          <p className="text-sm text-slate-500">Install verified industry packs, country localizations, and ecosystem extensions.</p>
+        </div>
+        <Button variant="outline" onClick={exportCatalogCsv}>
+          <Download className="h-4 w-4" /> Export Catalog CSV
+        </Button>
       </div>
 
       <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
@@ -66,9 +89,20 @@ export function MarketplacePage() {
                 {Number(item.price_monthly) === 0 ? 'Free' : `$${Number(item.price_monthly).toFixed(0)}/mo`}
               </span>
               {item.installed_version ? (
-                <Badge variant="success" className="gap-1">
-                  <CheckCircle2 className="h-3 w-3" /> Installed v{item.installed_version}
-                </Badge>
+                <div className="flex items-center gap-1.5">
+                  <Badge variant="success" className="gap-1">
+                    <CheckCircle2 className="h-3 w-3" /> Installed v{item.installed_version}
+                  </Badge>
+                  <Button
+                    size="sm"
+                    variant="ghost"
+                    className="text-rose-600"
+                    loading={uninstallMutation.isPending}
+                    onClick={() => uninstallMutation.mutate(item.slug)}
+                  >
+                    <Trash2 className="h-3.5 w-3.5" /> Uninstall
+                  </Button>
+                </div>
               ) : (
                 <Button size="sm" loading={installMutation.isPending} onClick={() => installMutation.mutate(item.slug)}>
                   <Download className="h-3.5 w-3.5" /> Install

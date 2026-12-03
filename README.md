@@ -23,8 +23,8 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Backend_Tests-112_Passed_(1351_Assertions)-10B981?style=for-the-badge&logo=phpunit&logoColor=white" alt="Backend Tests" />
-  <img src="https://img.shields.io/badge/Frontend_Tests-70_Passed_(Vitest)-6E9F18?style=for-the-badge&logo=vitest&logoColor=white" alt="Frontend Tests" />
+  <img src="https://img.shields.io/badge/Backend_Tests-116_Passed_(1418_Assertions)-10B981?style=for-the-badge&logo=phpunit&logoColor=white" alt="Backend Tests" />
+  <img src="https://img.shields.io/badge/Frontend_Tests-76_Passed_(100%25_Pages)-6E9F18?style=for-the-badge&logo=vitest&logoColor=white" alt="Frontend Tests" />
   <img src="https://img.shields.io/badge/Vite_Build-2239_Modules_OK-646CFF?style=for-the-badge&logo=vite&logoColor=white" alt="Vite Build" />
   <img src="https://img.shields.io/badge/ERP_Modules-36+_Enabled-8B5CF6?style=for-the-badge" alt="36+ ERP Modules" />
   <img src="https://img.shields.io/badge/UI-Apple_Liquid_Glass-0EA5E9?style=for-the-badge&logo=apple&logoColor=white" alt="Apple Liquid Glass UI" />
@@ -239,8 +239,8 @@ Automated CI runs via [`.github/workflows/ci.yml`](.github/workflows/ci.yml) aga
 
 | Suite | Command | Latest Verified Status |
 | :--- | :--- | :--- |
-| **Backend Unit & Feature (`backend/`)** | `php artisan test` | **112 passed (1,351 assertions)** in `115.87s` |
-| **Frontend Vitest (`apps/frontend/`)** | `npm test` | **70 passed** across `CorePages.test.tsx` & `ModulePages.test.tsx` |
+| **Backend Unit & Feature (`backend/`)** | `php artisan test` | **116 passed (1,418 assertions)** in `94.21s` |
+| **Frontend Vitest (`apps/frontend/`)** | `npm test` | **76 passed** covering **100% (41 / 41)** Page components |
 | **TypeScript & Production Bundle (`apps/frontend/`)** | `npm run build` | `tsc -b && vite build` — **2,239 modules** cleanly |
 | **Playwright E2E (`apps/frontend/e2e/`)** | `npx playwright test` | Configured against live stack |
 
@@ -258,7 +258,7 @@ Automated CI runs via [`.github/workflows/ci.yml`](.github/workflows/ci.yml) aga
 | [API Specification](docs/API_SPECIFICATION.md) | Full v1 endpoints, filters, exports & domain error codes |
 | [Security & Threat Model](docs/SECURITY.md) | Auth, MFA, WebAuthn, formula CSV sanitization & audit chains |
 | [Testing Strategy](docs/TESTING_STRATEGY.md) | PHPUnit, Vitest & Playwright verification matrix |
-| [Implementation Status](docs/IMPLEMENTATION_STATUS.md) | Phase 1–46 delivery & verification log |
+| [Implementation Status](docs/IMPLEMENTATION_STATUS.md) | Phase 1–49 delivery & verification log |
 | [Deployment & Backup](docs/DEPLOYMENT_AND_BACKUP.md) | Container deployment & backup/restore scripts |
 | [Developer SDK](docs/DEVELOPER_SDK.md) | Authoring modular extensions with `@funaos/sdk` |
 | [User Guide](docs/USER_GUIDE.md) | Operator workflows across FunaOS workspaces |

@@ -29,10 +29,10 @@ export class FunaClient {
     this.companyId = companyId;
   }
 
-  async request<T>(path: string, init: RequestInit = {}): Promise<ApiEnvelope<T>> {
-    const headers = new Headers(init.headers);
+  private buildHeaders(initHeaders?: HeadersInit, body?: BodyInit | null): Headers {
+    const headers = new Headers(initHeaders);
     headers.set('Accept', 'application/json');
-    if (init.body && !(init.body instanceof FormData) && !headers.has('Content-Type')) {
+    if (body && !(body instanceof FormData) && !headers.has('Content-Type')) {
       headers.set('Content-Type', 'application/json');
     }
     if (this.token) {
@@ -41,7 +41,11 @@ export class FunaClient {
     if (this.companyId) {
       headers.set('X-Company-Id', this.companyId);
     }
+    return headers;
+  }
 
+  async request<T>(path: string, init: RequestInit = {}): Promise<ApiEnvelope<T>> {
+    const headers = this.buildHeaders(init.headers, init.body);
     const res = await fetch(`${this.config.baseUrl.replace(/\/$/, '')}${path}`, {
       ...init,
       headers,
@@ -52,6 +56,19 @@ export class FunaClient {
       throw new Error(json?.error?.message || `FunaOS API Error (${res.status})`);
     }
     return json as ApiEnvelope<T>;
+  }
+
+  async fetchCsv(path: string, init: RequestInit = {}): Promise<string> {
+    const headers = this.buildHeaders(init.headers, init.body);
+    headers.set('Accept', 'text/csv');
+    const res = await fetch(`${this.config.baseUrl.replace(/\/$/, '')}${path}`, {
+      ...init,
+      headers,
+    });
+    if (!res.ok) {
+      throw new Error(`FunaOS CSV Export Error (${res.status})`);
+    }
+    return res.text();
   }
 
   async login(email: string, password: string, mfaCode?: string) {
@@ -73,8 +90,16 @@ export class FunaClient {
     return this.request('/bootstrap');
   }
 
-  runAiPrompt(prompt: string) {
-    return this.request('/ai/prompt', { method: 'POST', body: JSON.stringify({ prompt }) });
+  listCompanies() {
+    return this.request('/companies');
+  }
+
+  listUsers(query?: string) {
+    return this.request(query ? `/iam/users?q=${encodeURIComponent(query)}` : '/iam/users');
+  }
+
+  listRoles() {
+    return this.request('/iam/roles');
   }
 
   listModules() {
@@ -89,8 +114,38 @@ export class FunaClient {
     return this.request('/system/health');
   }
 
-  listInvoices() {
-    return this.request('/invoicing/invoices');
+  // AI & Automation
+  runAiPrompt(prompt: string) {
+    return this.request('/ai/prompt', { method: 'POST', body: JSON.stringify({ prompt }) });
+  }
+
+  approveAiAction(id: string) {
+    return this.request(`/ai/actions/${encodeURIComponent(id)}/approve`, { method: 'POST' });
+  }
+
+  rejectAiAction(id: string) {
+    return this.request(`/ai/actions/${encodeURIComponent(id)}/reject`, { method: 'POST' });
+  }
+
+  listWorkflows() {
+    return this.request('/workflows');
+  }
+
+  publishWorkflow(id: string) {
+    return this.request(`/workflows/${encodeURIComponent(id)}/publish`, { method: 'POST' });
+  }
+
+  unpublishWorkflow(id: string) {
+    return this.request(`/workflows/${encodeURIComponent(id)}/unpublish`, { method: 'POST' });
+  }
+
+  // Finance, Orders & Supply Chain
+  listInvoices(status?: string) {
+    return this.request(status ? `/invoicing/invoices?status=${encodeURIComponent(status)}` : '/invoicing/invoices');
+  }
+
+  cancelInvoice(id: string) {
+    return this.request(`/invoicing/invoices/${encodeURIComponent(id)}/cancel`, { method: 'POST' });
   }
 
   getInvoicePrintable(id: string) {
@@ -104,6 +159,25 @@ export class FunaClient {
     });
   }
 
+  cancelSalesOrder(id: string) {
+    return this.request(`/sales/orders/${encodeURIComponent(id)}/cancel`, { method: 'POST' });
+  }
+
+  cancelPurchaseOrder(id: string) {
+    return this.request(`/purchase/orders/${encodeURIComponent(id)}/cancel`, { method: 'POST' });
+  }
+
+  // Webhooks, Portal & Collaboration
+  rotateWebhookSecret(id: string, secret?: string) {
+    return this.request<{ endpoint: unknown; signing_secret: string }>(
+      `/webhooks/${encodeURIComponent(id)}/rotate-secret`,
+      {
+        method: 'POST',
+        body: secret ? JSON.stringify({ secret }) : undefined,
+      },
+    );
+  }
+
   getPortalSummary(contactId?: string) {
     const q = contactId ? `?contact_id=${encodeURIComponent(contactId)}` : '';
     return this.request(`/portal/summary${q}`);
@@ -114,5 +188,22 @@ export class FunaClient {
       method: 'POST',
       body: JSON.stringify({ entity_type: entityType, entity_id: entityId, body, is_internal: isInternal }),
     });
+  }
+
+  // Platform CSV Exports
+  exportAuditLogsCsv() {
+    return this.fetchCsv('/audit-logs/export');
+  }
+
+  exportSettingsCsv() {
+    return this.fetchCsv('/settings/export');
+  }
+
+  exportModulesCsv() {
+    return this.fetchCsv('/modules/export');
+  }
+
+  exportIamRolesCsv() {
+    return this.fetchCsv('/iam/roles/export');
   }
 }

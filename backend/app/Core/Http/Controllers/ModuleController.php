@@ -2,16 +2,20 @@
 
 namespace App\Core\Http\Controllers;
 
+use App\Core\Audit\Services\AuditLogService;
 use App\Core\ModuleEngine\Services\ModuleManager;
+use App\Core\Shared\CsvExport;
 use App\Core\Tenancy\CompanyContext;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class ModuleController
 {
     public function __construct(
         private readonly ModuleManager $manager,
         private readonly CompanyContext $context,
+        private readonly AuditLogService $audit,
     ) {
     }
 
@@ -20,6 +24,35 @@ class ModuleController
         return response()->json([
             'data' => $this->manager->listForTenant($this->context->tenant()),
         ]);
+    }
+
+    public function exportCsv(Request $request): StreamedResponse
+    {
+        $modules = $this->manager->listForTenant($this->context->tenant());
+        $rows = array_map(fn (array $m) => [
+            (string) $m['slug'],
+            (string) $m['name'],
+            (string) $m['category'],
+            (string) $m['version'],
+            ! empty($m['is_core']) ? 'Yes' : 'No',
+            (string) $m['status'],
+            implode(', ', $m['dependencies'] ?? []),
+        ], $modules);
+
+        $this->audit->record(
+            event: 'modules.registry.exported',
+            auditableType: 'module',
+            auditableId: $this->context->tenantId(),
+            newValues: ['row_count' => count($rows)],
+            actor: $request->user(),
+            request: $request,
+        );
+
+        return CsvExport::streamDownload(
+            'funaos-modules-' . now()->format('Y-m-d') . '.csv',
+            ['Slug', 'Name', 'Category', 'Version', 'Core', 'Status', 'Dependencies'],
+            $rows,
+        );
     }
 
     public function install(Request $request, string $slug): JsonResponse

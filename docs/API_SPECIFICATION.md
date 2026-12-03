@@ -177,3 +177,9 @@
 - **AI Action Rejection / Logs CSV Export & IAM User Access Matrix CSV Export**:
   - `POST /ai/actions/{id}/reject` (transitions pending approval previews to `rejected` with `INVALID_AI_ACTION_STATE` guard + `ai.action.rejected` audit log) & `GET /ai/logs/export` (supports `?status=` / `?risk_tier=` filters and streams formula-sanitized AI action audit CSV + `ai.logs.exported` audit log).
   - `GET /iam/users/export` (supports `?q=` search filter and streams formula-sanitized Tenant Identity, MFA, Company & Role Matrix CSV + `iam.users.exported` audit log).
+- **Marketplace Package Uninstall / Catalog CSV & Secret-Masked Settings CSV**:
+  - `POST /marketplace/{slug}/uninstall` (removes installed tenant package record with `PACKAGE_NOT_INSTALLED` guard + `marketplace.package.uninstalled` audit log) & `GET /marketplace/export` (streams formula-sanitized Catalog & Tenant Installation Status CSV + `marketplace.catalog.exported` audit log).
+  - `GET /settings/export` (streams formula-sanitized hierarchical effective configuration CSV masking encrypted values as `[ENCRYPTED]` + `settings.exported` audit log).
+- **Platform Admin CSV Exports, Website CMS Export & Reports Audit**:
+  - `GET /companies/export` (streams formula-sanitized Companies & Departments CSV + `companies.exported` audit log), `GET /modules/export` (streams Module Registry CSV + `modules.registry.exported` audit log), and `GET /iam/roles/export` (streams RBAC Roles & Direct Permissions CSV + `iam.roles.exported` audit log).
+  - `GET /website/export` (streams formula-sanitized Website Pages & Blog Posts CSV + `website.content.exported` audit log) + `reports.saved` and `reports.exported` audit events on `/reports` & `/reports/export`.

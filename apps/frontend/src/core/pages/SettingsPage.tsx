@@ -1,12 +1,12 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Building2, KeyRound, Plus, ShieldCheck, Sliders, Trash2 } from 'lucide-react';
+import { Building2, Download, KeyRound, Plus, ShieldCheck, Sliders, Trash2 } from 'lucide-react';
 import { useOutletContext } from 'react-router-dom';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input, Label } from '@/components/ui/Input';
-import { apiRequest } from '@/lib/api';
+import { apiDownload, apiRequest } from '@/lib/api';
 import { useAppStore } from '@/store/useAppStore';
 import type { BootstrapData, Company } from '@/types/core';
 
@@ -172,6 +172,23 @@ export function SettingsPage() {
       {tab === 'companies' && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
           <div className="space-y-3 lg:col-span-2">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-slate-900">Active Legal Entities</h2>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={async () => {
+                  try {
+                    await apiDownload('/companies/export', 'companies-directory.csv');
+                    addToast({ title: 'Companies directory CSV downloaded', variant: 'success' });
+                  } catch (e) {
+                    addToast({ title: 'Export failed', description: (e as Error).message, variant: 'error' });
+                  }
+                }}
+              >
+                <Download className="h-3.5 w-3.5" /> Export Companies CSV
+              </Button>
+            </div>
             {(companiesRes?.data || []).map((c) => (
               <Card key={c.id} className="p-4 flex items-center justify-between">
                 <div>
@@ -209,7 +226,23 @@ export function SettingsPage() {
       {tab === 'settings' && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
           <Card className="p-4 lg:col-span-2">
-            <h2 className="mb-3 text-sm font-semibold text-slate-900">Effective Configuration</h2>
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold text-slate-900">Effective Configuration</h2>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={async () => {
+                  try {
+                    await apiDownload('/settings/export', 'effective-settings.csv');
+                    addToast({ title: 'Effective settings CSV downloaded', variant: 'success' });
+                  } catch (e) {
+                    addToast({ title: 'Export failed', description: (e as Error).message, variant: 'error' });
+                  }
+                }}
+              >
+                <Download className="h-3.5 w-3.5" /> Export Settings CSV
+              </Button>
+            </div>
             <div className="divide-y divide-slate-100 text-xs">
               {(settingsRes?.data || []).map((s) => (
                 <div key={`${s.group}.${s.key}`} className="flex items-center justify-between py-2.5">
