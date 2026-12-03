@@ -60,13 +60,14 @@
 | **Platform Admin CSV Exports (Companies, Modules & IAM Roles)** | Formula-sanitized Companies & Departments CSV (`CompanyController::exportCsv` + `SettingsPage`), Module Registry CSV (`ModuleController::exportCsv` + `ModulesPage`), and RBAC Roles & Permissions Matrix CSV (`IamController::exportRolesCsv` + `IamRolesPage`) with full audit logs | Complete | Phase48AdminAndRolesExportsTest + Vitest + Vite build |
 | **Website CMS Export, Reports Audit & SDK / 100% Page Coverage** | Website CMS Pages & Blog Posts CSV export (`WebsiteController::exportCsv` + `WebsiteBuilderPage`), `reports.saved` / `reports.exported` audit trail + nullable empty config fix (`ReportsController`), `@funaos/sdk` typed helper & CSV expansion, and 100% Vitest coverage across all 41 frontend Page components | Complete | Phase49WebsiteAndReportsAuditTest + Vitest (41/41 pages) + SDK tsc + Vite build |
 | **Notifications Export, E2E Expansion & Backend Pint Compliance** | Formula-sanitized user Notifications CSV export & audit log (`NotificationController::exportCsv` + `AppShell`), expanded Playwright E2E workflows (`erp-flows.spec.ts`), and 100% Laravel Pint PSR-12 formatting compliance across the entire backend | Complete | Phase50NotificationsAndFinalPolishTest + Laravel Pint + Vitest + Vite build |
+| **Liquid Glass Form Controls, SDK Unit Suite & Live E2E Pass** | Frosted Liquid Glass styling for native `<select>`/`<textarea>` controls across modules (`index.css`), runtime `@funaos/sdk` unit suite (`SdkClient.test.ts`), and live Playwright E2E verification (`@playwright/test` passing end-to-end against Vite + Laravel) | Complete | Playwright E2E + 79 Vitest specs + Vite build |
 
 ## 2. Verification Summary (2026-12-03)
 
 - **Backend Migrations & Seeders**: `php artisan migrate:fresh --seed` passed across all 19 migrations cleanly.
 - **Backend Code Style**: `./vendor/bin/pint --test` passed with zero style violations across all backend PHP files.
 - **Backend Tests**: `php artisan test` — **117 passed (1,426 assertions)** in `94.56s` across Unit & Feature suites (SQLite `:memory:`).
-- **Frontend & SDK Verification**: `npm test` (Vitest) — **77 passed** across 2 test files covering **100% (41 / 41)** frontend Page components; `npm run build` (`tsc -b && vite build`) transformed **2,239 modules** cleanly in `4.32s` with zero warnings; `@funaos/sdk` (`tsc --noEmit`) passed cleanly.
+- **Frontend & SDK Verification**: `npm test` (Vitest) — **79 passed** across 3 test files (`SdkClient.test.ts`, `CorePages.test.tsx`, `ModulePages.test.tsx`) covering **100% (41 / 41)** frontend Page components + `@funaos/sdk`; `npm run build` (`tsc -b && vite build`) transformed **2,239 modules** cleanly in `4.01s` with zero warnings; `npx playwright test` passed (**1 passed in 6.6s** against live local stack).
 
 ## 3. Remaining Environment & Optional Future Items
 

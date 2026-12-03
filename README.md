@@ -24,7 +24,8 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Backend_Tests-117_Passed_(1426_Assertions)-10B981?style=for-the-badge&logo=phpunit&logoColor=white" alt="Backend Tests" />
-  <img src="https://img.shields.io/badge/Frontend_Tests-77_Passed_(100%25_Pages)-6E9F18?style=for-the-badge&logo=vitest&logoColor=white" alt="Frontend Tests" />
+  <img src="https://img.shields.io/badge/Frontend_Tests-79_Passed_(100%25_Pages_%2B_SDK)-6E9F18?style=for-the-badge&logo=vitest&logoColor=white" alt="Frontend Tests" />
+  <img src="https://img.shields.io/badge/Playwright_E2E-Verified_Live-2EAD33?style=for-the-badge&logo=playwright&logoColor=white" alt="Playwright E2E" />
   <img src="https://img.shields.io/badge/Vite_Build-2239_Modules_OK-646CFF?style=for-the-badge&logo=vite&logoColor=white" alt="Vite Build" />
   <img src="https://img.shields.io/badge/ERP_Modules-36+_Enabled-8B5CF6?style=for-the-badge" alt="36+ ERP Modules" />
   <img src="https://img.shields.io/badge/UI-Apple_Liquid_Glass-0EA5E9?style=for-the-badge&logo=apple&logoColor=white" alt="Apple Liquid Glass UI" />
@@ -240,9 +241,9 @@ Automated CI runs via [`.github/workflows/ci.yml`](.github/workflows/ci.yml) aga
 | Suite | Command | Latest Verified Status |
 | :--- | :--- | :--- |
 | **Backend Unit & Feature (`backend/`)** | `php artisan test` | **117 passed (1,426 assertions)** in `94.56s` (`pint --test` clean) |
-| **Frontend Vitest (`apps/frontend/`)** | `npm test` | **77 passed** covering **100% (41 / 41)** Page components |
-| **TypeScript & Production Bundle (`apps/frontend/`)** | `npm run build` | `tsc -b && vite build` — **2,239 modules** cleanly |
-| **Playwright E2E (`apps/frontend/e2e/`)** | `npx playwright test` | Configured against live stack |
+| **Frontend & SDK Vitest (`apps/frontend/`)** | `npm test` | **79 passed** across 3 files (**100% of 41 pages + `@funaos/sdk`**) |
+| **TypeScript & Production Bundle (`apps/frontend/`)** | `npm run build` | `tsc -b && vite build` — **2,239 modules** cleanly in `4.01s` |
+| **Playwright E2E (`apps/frontend/e2e/`)** | `npx playwright test` | **1 passed (6.6s)** end-to-end against live Vite + Laravel stack |
 
 ---
 
@@ -258,7 +259,7 @@ Automated CI runs via [`.github/workflows/ci.yml`](.github/workflows/ci.yml) aga
 | [API Specification](docs/API_SPECIFICATION.md) | Full v1 endpoints, filters, exports & domain error codes |
 | [Security & Threat Model](docs/SECURITY.md) | Auth, MFA, WebAuthn, formula CSV sanitization & audit chains |
 | [Testing Strategy](docs/TESTING_STRATEGY.md) | PHPUnit, Vitest & Playwright verification matrix |
-| [Implementation Status](docs/IMPLEMENTATION_STATUS.md) | Phase 1–50 delivery & verification log |
+| [Implementation Status](docs/IMPLEMENTATION_STATUS.md) | Phase 1–51 delivery & verification log |
 | [Deployment & Backup](docs/DEPLOYMENT_AND_BACKUP.md) | Container deployment & backup/restore scripts |
 | [Developer SDK](docs/DEVELOPER_SDK.md) | Authoring modular extensions with `@funaos/sdk` |
 | [User Guide](docs/USER_GUIDE.md) | Operator workflows across FunaOS workspaces |
