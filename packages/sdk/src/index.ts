@@ -348,4 +348,15 @@ export class FunaClient {
   verifyAuditChain() {
     return this.request<{ data: { valid: boolean; checked_count: number; broken_at_id: number | null } }>('/audit-logs/verify');
   }
+
+  depreciateAllAssets(entryDate?: string) {
+    return this.request<{ data: { depreciated_count: number; skipped_count: number } }>('/accounting/assets/depreciate-all', {
+      method: 'POST',
+      body: JSON.stringify(entryDate ? { entry_date: entryDate } : {}),
+    });
+  }
+
+  exportGeneralLedgerCsv() {
+    return this.fetchCsv('/accounting/entries/export');
+  }
 }

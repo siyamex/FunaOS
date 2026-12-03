@@ -309,5 +309,11 @@ test.describe('FunaOS End-to-End Business Workflows', () => {
     await page.getByRole('button', { name: /System Diagnostics/i }).click();
     await expect(page.getByText('Runtime Infrastructure Telemetry')).toBeVisible({ timeout: 10000 });
     await expect(page.getByText(/Driver:/i).first()).toBeVisible({ timeout: 10000 });
+
+    await page.goto('/accounting?create=1');
+    await expect(page.getByRole('heading', { name: /Post Balanced Journal Entry/i })).toBeVisible({ timeout: 10000 });
+    await page.getByRole('button', { name: /Close dialog/i }).click();
+    await page.getByRole('button', { name: /Fixed Assets/i }).click();
+    await expect(page.getByRole('button', { name: /Depreciate All Due/i })).toBeVisible({ timeout: 10000 });
   });
 });

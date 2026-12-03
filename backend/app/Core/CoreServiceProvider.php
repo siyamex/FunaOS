@@ -4,6 +4,7 @@ namespace App\Core;
 
 use App\Core\Audit\Services\AuditLogService;
 use App\Core\Console\Commands\RunBillingAndDunningCommand;
+use App\Core\Console\Commands\RunDepreciationCommand;
 use App\Core\Console\Commands\RunOperationalAlertsCommand;
 use App\Core\Console\Commands\RunRecurringJournalsCommand;
 use App\Core\IAM\Services\PasswordPolicyService;
@@ -151,6 +152,7 @@ class CoreServiceProvider extends ServiceProvider
                 RunOperationalAlertsCommand::class,
                 RunRecurringJournalsCommand::class,
                 RunBillingAndDunningCommand::class,
+                RunDepreciationCommand::class,
             ]);
         }
     }

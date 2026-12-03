@@ -240,6 +240,7 @@ Route::prefix('v1')->group(function () {
         Route::prefix('accounting')->group(function () {
             Route::get('/overview', [AccountingController::class, 'overview'])->middleware('permission:accounting.ledger.view');
             Route::get('/trial-balance/export', [AccountingController::class, 'exportTrialBalanceCsv'])->middleware('permission:accounting.ledger.view');
+            Route::get('/entries/export', [AccountingController::class, 'exportGeneralLedgerCsv'])->middleware('permission:accounting.ledger.view');
             Route::post('/accounts', [AccountingController::class, 'storeAccount'])->middleware('permission:accounting.ledger.manage');
             Route::post('/entries', [AccountingController::class, 'storeEntry'])->middleware('permission:accounting.ledger.manage');
             Route::post('/entries/{id}/reverse', [AccountingController::class, 'reverseEntry'])->middleware('permission:accounting.ledger.manage');
@@ -249,6 +250,7 @@ Route::prefix('v1')->group(function () {
             Route::post('/bank-statements/import', [AccountingController::class, 'importBankStatements'])->middleware('permission:accounting.ledger.manage');
             Route::post('/bank-statements/auto-match', [AccountingController::class, 'autoMatchBankStatements'])->middleware('permission:accounting.ledger.manage');
             Route::post('/assets', [AccountingController::class, 'storeAsset'])->middleware('permission:accounting.ledger.manage');
+            Route::post('/assets/depreciate-all', [AccountingController::class, 'depreciateAllAssets'])->middleware('permission:accounting.ledger.manage');
             Route::post('/assets/{id}/depreciate', [AccountingController::class, 'depreciateAsset'])->middleware('permission:accounting.ledger.manage');
             Route::post('/assets/{id}/dispose', [AccountingController::class, 'disposeAsset'])->middleware('permission:accounting.ledger.manage');
             Route::post('/recurring', [AccountingController::class, 'storeRecurringJournal'])->middleware('permission:accounting.ledger.manage');

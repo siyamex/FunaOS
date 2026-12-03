@@ -97,6 +97,51 @@ class AccountingController
         );
     }
 
+    public function exportGeneralLedgerCsv(Request $request): StreamedResponse
+    {
+        $this->ensureEnabled();
+
+        $query = JournalEntry::query()
+            ->with(['journal:id,code,name', 'lines.account:id,code,name'])
+            ->orderByDesc('entry_date')
+            ->orderByDesc('created_at');
+
+        if ($status = $request->query('status')) {
+            $query->where('status', $status);
+        }
+
+        $entries = $query->limit(500)->get();
+        $rows = [];
+
+        foreach ($entries as $entry) {
+            foreach ($entry->lines as $line) {
+                $rows[] = [
+                    $entry->entry_number,
+                    $entry->entry_date?->toDateString() ?? '',
+                    $entry->status,
+                    $entry->journal?->code ?? '',
+                    $entry->reference ?? '',
+                    $line->account?->code ?? '',
+                    $line->account?->name ?? '',
+                    $line->description ?? '',
+                    Decimal::round((string) $line->debit, 2),
+                    Decimal::round((string) $line->credit, 2),
+                ];
+            }
+        }
+
+        $this->audit->record('accounting.general_ledger.exported', 'accounting', null, null, [
+            'entry_count' => $entries->count(),
+            'line_count' => count($rows),
+        ]);
+
+        return CsvExport::streamDownload(
+            'general-ledger-'.now()->format('Y-m-d').'.csv',
+            ['Entry #', 'Entry Date', 'Status', 'Journal', 'Reference', 'Account Code', 'Account Name', 'Description', 'Debit', 'Credit'],
+            $rows,
+        );
+    }
+
     public function storeBudget(Request $request): JsonResponse
     {
         $this->ensureEnabled();
@@ -433,6 +478,20 @@ class AccountingController
         ]);
 
         return response()->json(['data' => $asset], 201);
+    }
+
+    public function depreciateAllAssets(Request $request): JsonResponse
+    {
+        $this->ensureEnabled();
+        $data = $request->validate(['entry_date' => ['nullable', 'date']]);
+
+        $summary = $this->accounting->depreciateAllActiveAssets(
+            $this->context->company(),
+            $data['entry_date'] ?? now()->toDateString(),
+            $request->user(),
+        );
+
+        return response()->json(['data' => $summary]);
     }
 
     public function depreciateAsset(Request $request, string $id): JsonResponse

@@ -86,9 +86,19 @@ describe('@funaos/sdk FunaClient', () => {
     await client.getPublicWebsiteIndex();
     await client.getSystemHealth();
     await client.verifyAuditChain();
+    await client.depreciateAllAssets('2026-12-01');
+    await client.exportGeneralLedgerCsv();
 
     expect(fetchMock).toHaveBeenCalledWith(
       'http://127.0.0.1:18000/api/v1/website/public',
+      expect.objectContaining({}),
+    );
+    expect(fetchMock).toHaveBeenCalledWith(
+      'http://127.0.0.1:18000/api/v1/accounting/assets/depreciate-all',
+      expect.objectContaining({ method: 'POST' }),
+    );
+    expect(fetchMock).toHaveBeenCalledWith(
+      'http://127.0.0.1:18000/api/v1/accounting/entries/export',
       expect.objectContaining({}),
     );
     expect(fetchMock).toHaveBeenCalledWith(

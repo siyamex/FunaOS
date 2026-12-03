@@ -7,6 +7,7 @@ import { Card } from '@/components/ui/Card';
 import { Dialog, DialogContent } from '@/components/ui/Dialog';
 import { Input, Label } from '@/components/ui/Input';
 import { apiDownload, apiRequest } from '@/lib/api';
+import { useQuickCreateTrigger } from '@/lib/useQuickCreateTrigger';
 import { useAppStore } from '@/store/useAppStore';
 
 interface AccountingOverview {
@@ -97,6 +98,7 @@ export function AccountingPage() {
   const { addToast } = useAppStore();
   const [tab, setTab] = useState<'statements' | 'entries' | 'coa' | 'bank' | 'assets' | 'fx' | 'budgets'>('statements');
   const [jeOpen, setJeOpen] = useState(false);
+  useQuickCreateTrigger(() => setJeOpen(true));
   const [debitAcc, setDebitAcc] = useState('');
   const [creditAcc, setCreditAcc] = useState('');
   const [amount, setAmount] = useState('1000');
@@ -133,6 +135,15 @@ export function AccountingPage() {
     try {
       await apiDownload('/accounting/trial-balance/export', 'trial-balance.csv');
       addToast({ title: 'Trial balance CSV downloaded', variant: 'success' });
+    } catch (e) {
+      addToast({ title: 'Export failed', description: (e as Error).message, variant: 'error' });
+    }
+  };
+
+  const exportGeneralLedger = async () => {
+    try {
+      await apiDownload('/accounting/entries/export', 'general-ledger.csv');
+      addToast({ title: 'General ledger CSV downloaded', variant: 'success' });
     } catch (e) {
       addToast({ title: 'Export failed', description: (e as Error).message, variant: 'error' });
     }
@@ -349,6 +360,23 @@ export function AccountingPage() {
     onError: (e: Error) => addToast({ title: 'Disposal failed', description: e.message, variant: 'error' }),
   });
 
+  const depreciateAllMutation = useMutation({
+    mutationFn: () =>
+      apiRequest<{ depreciated_count: number; skipped_count: number }>('/accounting/assets/depreciate-all', {
+        method: 'POST',
+        body: JSON.stringify({}),
+      }),
+    onSuccess: async (res) => {
+      await queryClient.invalidateQueries({ queryKey: ['accounting-overview'] });
+      addToast({
+        title: `Depreciated ${res.data.depreciated_count} asset(s)`,
+        description: res.data.skipped_count > 0 ? `${res.data.skipped_count} already processed or fully depreciated.` : undefined,
+        variant: 'success',
+      });
+    },
+    onError: (e: Error) => addToast({ title: 'Batch depreciation failed', description: e.message, variant: 'error' }),
+  });
+
   const createRecurringMutation = useMutation({
     mutationFn: () => {
       const genJournal = d?.journals.find((j) => j.code === 'GEN') || d?.journals[0];
@@ -509,6 +537,12 @@ export function AccountingPage() {
 
       {tab === 'entries' && d && (
         <div className="space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold text-slate-900">Posted &amp; Draft Journal Entries</h2>
+            <Button size="sm" variant="outline" onClick={exportGeneralLedger}>
+              <Download className="h-3.5 w-3.5" /> Export General Ledger CSV
+            </Button>
+          </div>
           <Card className="p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 className="text-sm font-semibold text-slate-900">Recurring Journal Schedules</h2>
@@ -734,6 +768,18 @@ export function AccountingPage() {
             </Button>
           </Card>
           <div className="space-y-3 lg:col-span-2">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-semibold text-slate-900">Fixed Asset Register ({d.fixed_assets.length})</h2>
+              <Button
+                size="sm"
+                variant="outline"
+                disabled={d.fixed_assets.filter((a) => a.status !== 'disposed').length === 0}
+                loading={depreciateAllMutation.isPending}
+                onClick={() => depreciateAllMutation.mutate()}
+              >
+                Depreciate All Due
+              </Button>
+            </div>
             {d.fixed_assets.length === 0 ? (
               <Card className="p-6 text-center text-xs text-slate-500">No fixed assets registered yet.</Card>
             ) : (

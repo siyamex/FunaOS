@@ -545,6 +545,10 @@ final class AccountingService
 
     public function depreciateAsset(FixedAsset $asset, Company $company, string $entryDate, ?User $actor = null): JournalEntry
     {
+        if ($asset->status === 'disposed') {
+            throw new DomainException('Disposed assets cannot be depreciated.', 'ASSET_DISPOSED', 422);
+        }
+
         $this->ensureDefaultCoa($company);
 
         $depreciableBase = Decimal::sub($asset->acquisition_cost, $asset->salvage_value);
@@ -596,6 +600,79 @@ final class AccountingService
 
             return $je;
         });
+    }
+
+    /**
+     * Depreciate all active non-disposed fixed assets for a company, skipping assets already depreciated in the target month.
+     *
+     * @return array{depreciated_count: int, skipped_count: int, entries: array<int, JournalEntry>}
+     */
+    public function depreciateAllActiveAssets(Company $company, string $entryDate, ?User $actor = null): array
+    {
+        $this->ensureDefaultCoa($company);
+        $target = Carbon::parse($entryDate);
+        $monthStart = $target->copy()->startOfMonth()->toDateString();
+        $monthEnd = $target->copy()->endOfMonth()->toDateString();
+
+        $assets = FixedAsset::query()
+            ->withoutGlobalScopes()
+            ->where('company_id', $company->id)
+            ->where('status', '!=', 'disposed')
+            ->orderBy('asset_code')
+            ->get();
+
+        $entries = [];
+        $skipped = 0;
+
+        foreach ($assets as $asset) {
+            $depreciableBase = Decimal::sub($asset->acquisition_cost, $asset->salvage_value);
+            $remaining = Decimal::sub($depreciableBase, $asset->accumulated_depreciation);
+            if (Decimal::comp($remaining, '0') <= 0) {
+                $skipped++;
+
+                continue;
+            }
+
+            $alreadyPostedThisMonth = JournalEntry::query()
+                ->withoutGlobalScopes()
+                ->where('company_id', $company->id)
+                ->where('source_type', 'fixed_asset')
+                ->where('source_id', $asset->id)
+                ->where('status', 'posted')
+                ->whereDate('entry_date', '>=', $monthStart)
+                ->whereDate('entry_date', '<=', $monthEnd)
+                ->exists();
+
+            if ($alreadyPostedThisMonth) {
+                $skipped++;
+
+                continue;
+            }
+
+            $entries[] = $this->depreciateAsset($asset, $company, $entryDate, $actor);
+        }
+
+        if (count($entries) > 0) {
+            $this->audit->record(
+                event: 'accounting.assets.batch_depreciated',
+                auditableType: 'fixed_asset_batch',
+                auditableId: $company->id,
+                newValues: [
+                    'entry_date' => $entryDate,
+                    'depreciated_count' => count($entries),
+                    'skipped_count' => $skipped,
+                ],
+                tenantId: $company->tenant_id,
+                companyId: $company->id,
+                actor: $actor,
+            );
+        }
+
+        return [
+            'depreciated_count' => count($entries),
+            'skipped_count' => $skipped,
+            'entries' => $entries,
+        ];
     }
 
     public function trialBalance(string $companyId, ?string $asOfDate = null): array

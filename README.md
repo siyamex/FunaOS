@@ -255,10 +255,10 @@ Automated CI runs via [`.github/workflows/ci.yml`](.github/workflows/ci.yml) aga
 
 | Suite | Command | Latest Verified Status |
 | :--- | :--- | :--- |
-| **Backend Unit & Feature (`backend/`)** | `php artisan test` | **129 passed (1,655 assertions)** in `110.04s` (`pint` clean) |
-| **Frontend & SDK Vitest (`apps/frontend/`)** | `npm test` | **83 passed** across 3 files (`9.61s`, **42 pages + `@funaos/sdk`**) |
-| **TypeScript & Production Bundle (`apps/frontend/`)** | `npm run build` | `tsc -b && vite build` — **2,242 modules** cleanly in `4.27s` |
-| **Playwright E2E (`apps/frontend/e2e/`)** | `npx playwright test` | **6 passed (1.2m)** live Chrome workflows including BI grouped analytics, Website CMS `/site` & `/site/:slug`, System Diagnostics tab, AI Drawer, Keyboard Shortcuts, Recents dock, Spotlight `Cmd+K`, 1-click Quick Create, Order-to-Cash & all 40 authenticated Chrome routes |
+| **Backend Unit & Feature (`backend/`)** | `php artisan test` | **131 passed (1,677 assertions)** in `248.79s` (`pint` clean) |
+| **Frontend & SDK Vitest (`apps/frontend/`)** | `npm test` | **84 passed** across 3 files (`20.87s`, **42 pages + `@funaos/sdk`**) |
+| **TypeScript & Production Bundle (`apps/frontend/`)** | `npm run build` | `tsc -b && vite build` — **2,242 modules** cleanly in `6.75s` |
+| **Playwright E2E (`apps/frontend/e2e/`)** | `npx playwright test` | **6 passed (2.0m)** live Chrome workflows including BI grouped analytics, Website CMS `/site` & `/site/:slug`, System Diagnostics, Accounting `?create=1` & Batch Depreciation, AI Drawer, Keyboard Shortcuts, Recents dock, Spotlight `Cmd+K`, Order-to-Cash & all 40 authenticated Chrome routes |
 
 ---
 
@@ -274,7 +274,7 @@ Automated CI runs via [`.github/workflows/ci.yml`](.github/workflows/ci.yml) aga
 | [API Specification](docs/API_SPECIFICATION.md) | Full v1 endpoints, filters, exports & domain error codes |
 | [Security & Threat Model](docs/SECURITY.md) | Auth, MFA, WebAuthn, formula CSV sanitization & audit chains |
 | [Testing Strategy](docs/TESTING_STRATEGY.md) | PHPUnit, Vitest & Playwright verification matrix |
-| [Implementation Status](docs/IMPLEMENTATION_STATUS.md) | Phase 1–65 (Waves A–D, Billing/Journal Schedulers & Public CMS) delivery & verification log |
+| [Implementation Status](docs/IMPLEMENTATION_STATUS.md) | Phase 1–66 (Waves A–D, Billing/Depreciation Schedulers & GL Exports) delivery & verification log |
 | [Deployment & Backup](docs/DEPLOYMENT_AND_BACKUP.md) | Container deployment & backup/restore scripts |
 | [Developer SDK](docs/DEVELOPER_SDK.md) | Authoring modular extensions with `@funaos/sdk` |
 | [User Guide](docs/USER_GUIDE.md) | Operator workflows across FunaOS workspaces |

@@ -68,6 +68,7 @@ function jsonResponse(data: unknown, status = 200): Response {
 describe('Phase 10 Frontend Modules & Financial Extensions', () => {
   beforeEach(() => {
     useAppStore.setState({ token: 'test-token', activeCompanyId: 'comp-1' });
+    vi.unstubAllGlobals();
     vi.restoreAllMocks();
   });
 
@@ -3428,6 +3429,83 @@ describe('Phase 10 Frontend Modules & Financial Extensions', () => {
 
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith('/api/v1/system/health', expect.anything());
+    });
+  });
+
+  it('AccountingPage runs batch asset depreciation, exports General Ledger CSV, and supports ?create=1', async () => {
+    const user = userEvent.setup();
+    URL.createObjectURL = vi.fn(() => 'blob:gl-csv');
+    URL.revokeObjectURL = vi.fn();
+
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/accounting/overview')) {
+        return jsonResponse({
+          accounts: [
+            { id: 'acc-1', code: '1010', name: 'Bank', type: 'asset', is_system: true },
+            { id: 'acc-2', code: '4000', name: 'Revenue', type: 'revenue', is_system: true },
+          ],
+          journals: [{ id: 'jrn-1', code: 'GEN', name: 'General Journal', type: 'general' }],
+          fiscal_periods: [],
+          entries: [],
+          fixed_assets: [
+            {
+              id: 'fa-1',
+              asset_code: 'FA-900',
+              name: 'MRI Scanner',
+              acquisition_cost: '12000.00',
+              accumulated_depreciation: '0.00',
+              status: 'active',
+            },
+          ],
+          payments: [],
+          bank_statement_lines: [],
+          statements: {
+            profit_and_loss: { revenue: '0.00', expenses: '0.00', net_profit: '0.00' },
+            balance_sheet: { assets: '0.00', liabilities: '0.00', equity: '0.00', current_earnings: '0.00', is_balanced: true },
+            cash_flow: { cash_inflows: '0.00', cash_outflows: '0.00', net_cash_flow: '0.00' },
+            trial_balance: { total_debit: '0.00', total_credit: '0.00', is_balanced: true, rows: [] },
+          },
+        });
+      }
+      if (url.endsWith('/accounting/entries/export')) {
+        return new Response('Entry #,Debit,Credit\nJE-1,100.00,100.00', {
+          status: 200,
+          headers: { 'Content-Type': 'text/csv' },
+        });
+      }
+      if (url.endsWith('/accounting/assets/depreciate-all') && init?.method === 'POST') {
+        return jsonResponse({ depreciated_count: 1, skipped_count: 0 });
+      }
+      return jsonResponse([]);
+    });
+
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={['/accounting?create=1']}>
+          <Routes>
+            <Route path="/accounting" element={<AccountingPage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText(/Post Balanced Journal Entry/i)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: /Close dialog/i }));
+
+    await user.click(screen.getByRole('button', { name: /General Ledger Entries/i }));
+    await user.click(await screen.findByRole('button', { name: /Export General Ledger CSV/i }));
+
+    await user.click(screen.getByRole('button', { name: /Fixed Assets/i }));
+    await user.click(await screen.findByRole('button', { name: /Depreciate All Due/i }));
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith('/api/v1/accounting/entries/export', expect.anything());
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/v1/accounting/assets/depreciate-all',
+        expect.objectContaining({ method: 'POST' }),
+      );
     });
   });
 });
