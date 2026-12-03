@@ -57,6 +57,49 @@ describe('@funaos/sdk FunaClient', () => {
       'http://127.0.0.1:18000/api/v1/ai/actions/ai-1/reject',
       expect.objectContaining({ method: 'POST' }),
     );
+
+    await client.disposeAsset('ast-1', { disposal_amount: 1200 });
+    await client.createRecurringJournal({
+      name: 'Monthly Rent',
+      journal_id: 'jrn-1',
+      frequency: 'monthly',
+      next_run_date: '2026-12-01',
+      lines: [
+        { account_id: 'acc-1', debit: 500 },
+        { account_id: 'acc-2', credit: 500 },
+      ],
+    });
+    await client.runRecurringJournal('rec-1');
+    await client.updateEmployee('emp-1', { job_title: 'Lead Engineer' });
+    await client.updateApplicantStage('app-1', 'offer');
+    await client.assignHelpdeskTicket('tkt-1', 'usr-2');
+    await client.listWebhookDeliveries();
+    await client.rollbackImportBatch('imp-1');
+    await client.testAiProvider('prv-1');
+    await client.refundPosOrder('pos-1');
+    await client.saveEcommerceCart({ session_key: 'sess-1', items: [{ name: 'Desk', quantity: 1, unit_price: 99 }] });
+    await client.acceptPortalQuote('ord-1', { accepted_by: 'Ada', acceptance_note: 'Approved' });
+    await client.getPublicWebsitePage('spring promo');
+    await client.billHealthcareEncounter('enc-1', { fee: 180 });
+    await client.billEducationEnrollment('enr-1');
+    await client.createGrantBudgetLine('prg-1', { category: 'Equipment', allocated_amount: 5000 });
+
+    expect(fetchMock).toHaveBeenCalledWith(
+      'http://127.0.0.1:18000/api/v1/accounting/assets/ast-1/dispose',
+      expect.objectContaining({ method: 'POST' }),
+    );
+    expect(fetchMock).toHaveBeenCalledWith(
+      'http://127.0.0.1:18000/api/v1/hr/applicants/app-1/stage',
+      expect.objectContaining({ method: 'PATCH' }),
+    );
+    expect(fetchMock).toHaveBeenCalledWith(
+      'http://127.0.0.1:18000/api/v1/website/public/spring%20promo',
+      expect.objectContaining({}),
+    );
+    expect(fetchMock).toHaveBeenCalledWith(
+      'http://127.0.0.1:18000/api/v1/grants/programs/prg-1/budget-lines',
+      expect.objectContaining({ method: 'POST' }),
+    );
   });
 
   it('throws readable errors on failed API and CSV responses', async () => {

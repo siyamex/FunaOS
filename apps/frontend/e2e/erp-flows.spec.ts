@@ -272,4 +272,33 @@ test.describe('FunaOS End-to-End Business Workflows', () => {
     expect(pageErrors).toEqual([]);
     expect(serverErrors).toEqual([]);
   });
+
+  test('Wave C & D BI grouped analytics and published Website CMS public route work end-to-end', async ({ page }) => {
+    await loginAsAdmin(page);
+
+    await page.goto('/reports');
+    await expect(page.locator('h1').first()).toBeVisible();
+    await page.getByLabel('Data Source').selectOption('invoices');
+    await page.getByLabel('Group By').fill('status');
+    await page.getByLabel('Sum Field').fill('grand_total');
+    await page.getByRole('button', { name: /Run Report/i }).click();
+    await expect(page.getByText(/Report Output: invoices/i)).toBeVisible({ timeout: 10000 });
+
+    const pageTitle = `E2E Public Launch ${Date.now()}`;
+    await page.goto('/website');
+    await expect(page.locator('h1').first()).toBeVisible();
+    await page.getByRole('button', { name: /New Page/i }).click();
+    await page.getByLabel('Page Title').fill(pageTitle);
+    await page.getByLabel('Hero Heading').fill('Unified ERP Platform');
+    await page.getByRole('button', { name: /Create Page/i }).click();
+
+    await expect(page.getByText(pageTitle)).toBeVisible({ timeout: 10000 });
+    const card = page.locator('.grid > div').filter({ hasText: pageTitle }).first();
+    await card.getByRole('button', { name: /Publish Page/i }).click();
+    await expect(card.getByRole('button', { name: /Unpublish/i })).toBeVisible({ timeout: 10000 });
+
+    const slugMatch = pageTitle.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+    await page.goto(`/site/${slugMatch}`);
+    await expect(page.getByRole('heading', { name: 'Unified ERP Platform' })).toBeVisible({ timeout: 10000 });
+  });
 });

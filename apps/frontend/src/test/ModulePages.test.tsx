@@ -39,6 +39,7 @@ import { PosPage } from '@/modules/pages/PosPage';
 import { ProductsPage } from '@/modules/pages/ProductsPage';
 import { ProjectsPage } from '@/modules/pages/ProjectsPage';
 import { PurchasePage } from '@/modules/pages/PurchasePage';
+import { PublicSitePage } from '@/modules/pages/PublicSitePage';
 import { ReportsPage } from '@/modules/pages/ReportsPage';
 import { SaasAdminPage } from '@/modules/pages/SaasAdminPage';
 import { SalesPage } from '@/modules/pages/SalesPage';
@@ -3198,6 +3199,166 @@ describe('Phase 10 Frontend Modules & Financial Extensions', () => {
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith('/api/v1/companies/export', expect.anything());
       expect(fetchMock).toHaveBeenCalledWith('/api/v1/website/export', expect.anything());
+    });
+  });
+
+  it('PublicSitePage renders published CMS content cleanly and shows unavailable state on 404', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = String(input);
+      if (url.endsWith('/website/public/spring-launch')) {
+        return jsonResponse({
+          id: 'wb-1',
+          slug: 'spring-launch',
+          title: 'Spring Launch',
+          seo_title: 'Spring Launch 2026',
+          seo_description: 'Enterprise modules live now.',
+          status: 'published',
+          version: 2,
+          sections: [
+            { id: 'hero', type: 'hero', heading: 'Built for Growth', body: 'Complete ERP workflow suite.' },
+            { id: 'feat', type: 'features', heading: 'Multi-Company GL', body: 'Automated recurring postings.' },
+          ],
+        });
+      }
+      return new Response(JSON.stringify({ error: { message: 'Not found' } }), { status: 404 });
+    });
+
+    const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={['/site/spring-launch']}>
+          <Routes>
+            <Route path="/site/:slug" element={<PublicSitePage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText('Built for Growth')).toBeInTheDocument();
+    expect(screen.getByText('Multi-Company GL')).toBeInTheDocument();
+
+    render(
+      <QueryClientProvider client={queryClient}>
+        <MemoryRouter initialEntries={['/site/missing-slug']}>
+          <Routes>
+            <Route path="/site/:slug" element={<PublicSitePage />} />
+          </Routes>
+        </MemoryRouter>
+      </QueryClientProvider>,
+    );
+
+    expect(await screen.findByText('Page Unavailable')).toBeInTheDocument();
+  });
+
+  it('ReportsPage renders grouped BI breakdown, DataImportPage triggers rollback, and PosPage triggers refund', async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/reports/saved')) return jsonResponse([]);
+      if (url.endsWith('/reports/run') && init?.method === 'POST') {
+        return jsonResponse({
+          data_source: 'invoices',
+          summary: {
+            row_count: 2,
+            grouped_counts: { posted: 2 },
+            grouped_totals: { posted: '1250.00' },
+          },
+          rows: [{ number: 'INV-1', status: 'posted', grand_total: '1250.00' }],
+        });
+      }
+      if (url.endsWith('/data-import/batches')) {
+        return jsonResponse([
+          {
+            id: 'imp-88',
+            entity_type: 'employees',
+            status: 'committed',
+            total_rows: 3,
+            valid_rows: 3,
+            duplicate_rows: 0,
+            error_rows: 0,
+            committed_count: 3,
+          },
+        ]);
+      }
+      if (url.endsWith('/data-import/batches/imp-88/rollback') && init?.method === 'POST') {
+        return jsonResponse({ id: 'imp-88', status: 'rolled_back' });
+      }
+      if (url.endsWith('/pos/overview')) {
+        return jsonResponse({
+          shifts: [],
+          orders: [
+            {
+              id: 'pos-ord-9',
+              receipt_number: 'POS-9009',
+              payment_method: 'split',
+              status: 'completed',
+              grand_total: '84.50',
+            },
+          ],
+        });
+      }
+      if (url.endsWith('/pos/orders/pos-ord-9/refund') && init?.method === 'POST') {
+        return jsonResponse({ id: 'pos-ord-9', status: 'refunded' });
+      }
+      if (url.endsWith('/products')) return jsonResponse([]);
+      return jsonResponse([]);
+    });
+
+    renderWithQuery(<ReportsPage />);
+    await user.type(await screen.findByLabelText(/Group By/i), 'status');
+    await user.type(screen.getByLabelText(/Sum Field/i), 'grand_total');
+    await user.click(screen.getByRole('button', { name: /Run Report/i }));
+    expect(await screen.findByText(/Grouped Breakdown \(Sum of grand_total\)/i)).toBeInTheDocument();
+
+    renderWithQuery(<DataImportPage />);
+    await user.click(await screen.findByRole('button', { name: /Rollback/i }));
+
+    renderWithQuery(<PosPage />);
+    await user.click(await screen.findByRole('button', { name: /Refund/i }));
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith('/api/v1/data-import/batches/imp-88/rollback', expect.objectContaining({ method: 'POST' }));
+      expect(fetchMock).toHaveBeenCalledWith('/api/v1/pos/orders/pos-ord-9/refund', expect.objectContaining({ method: 'POST' }));
+    });
+  });
+
+  it('GrantsPage creates a budget line allocation', async () => {
+    const user = userEvent.setup();
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = String(input);
+      if (url.endsWith('/grants/overview')) {
+        return jsonResponse([
+          {
+            id: 'grt-9',
+            grant_code: 'GRT-2026-09',
+            title: 'Solar Borehole Program',
+            donor_name: 'Clean Earth',
+            total_awarded: '40000.00',
+            total_disbursed: '0.00',
+            remaining_balance: '40000.00',
+            currency_code: 'USD',
+            restricted: true,
+            status: 'active',
+            budget_lines: [],
+            disbursements: [],
+          },
+        ]);
+      }
+      if (url.endsWith('/grants/programs/grt-9/budget-lines') && init?.method === 'POST') {
+        return jsonResponse({ id: 'bl-1', category: 'Equipment', allocated_amount: '5000.00', spent_amount: '0.00' }, 201);
+      }
+      return jsonResponse([]);
+    });
+
+    renderWithQuery(<GrantsPage />);
+    await user.type(await screen.findByPlaceholderText(/Budget category/i), 'Equipment');
+    await user.click(screen.getByRole('button', { name: /Add Budget Line/i }));
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith(
+        '/api/v1/grants/programs/grt-9/budget-lines',
+        expect.objectContaining({ method: 'POST' }),
+      );
     });
   });
 });

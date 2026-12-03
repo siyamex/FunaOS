@@ -9,3 +9,4 @@ Artisan::command('inspire', function () {
 })->purpose('Display an inspiring quote');
 
 Schedule::command('funaos:run-alerts')->hourly();
+Schedule::command('funaos:run-recurring')->dailyAt('01:00');

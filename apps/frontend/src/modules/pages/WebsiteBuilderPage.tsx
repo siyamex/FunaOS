@@ -293,9 +293,21 @@ export function WebsiteBuilderPage() {
                   {s.body && <p className="mt-1 text-slate-600">{s.body}</p>}
                 </div>
               ))}
-              <p className="font-mono text-[11px] text-slate-500">
-                Public JSON endpoint: /api/v1/website/public/{previewPage.slug} ({previewPage.status})
-              </p>
+              <div className="flex items-center justify-between gap-2">
+                <p className="font-mono text-[11px] text-slate-500">
+                  Public JSON endpoint: /api/v1/website/public/{previewPage.slug} ({previewPage.status})
+                </p>
+                {previewPage.status === 'published' && (
+                  <a
+                    href={`/site/${previewPage.slug}`}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-semibold text-indigo-600 hover:underline"
+                  >
+                    Open Public Page
+                  </a>
+                )}
+              </div>
             </div>
           )}
         </DialogContent>

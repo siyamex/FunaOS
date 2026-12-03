@@ -1,6 +1,6 @@
 # FunaOS — Implementation Status
 
-**Current Milestone**: Phases 1–63 (Enterprise Depth Waves A–D & Production Hardening) Implemented & Verified
+**Current Milestone**: Phases 1–64 (Enterprise Depth Waves A–D, Scheduler & Public CMS Viewer) Implemented & Verified
 **Last Updated**: 2026-12-03
 
 ## 1. Phase Status Matrix
@@ -73,14 +73,15 @@
 | **Phase 61 — Wave B (Workforce & Operations)** | HR employee edit & ATS stage progression, Payroll allowances & unpaid-leave deductions, Project timesheet double-billing fix & task due dates, Helpdesk agent assignment/CSAT/canned replies, Expense filtering & project links, Document content editor, Collaboration threaded replies | Complete | Phase61WaveBWorkforceOperationsTest + Vitest + Vite build |
 | **Phase 62 — Wave C (Platform, Event Bus & BI)** | Live `DomainEventDispatcher` triggering Workflows (`eq`/`gt`/`lt`/`contains`/compound/`http_webhook`) & SSRF-guarded HMAC `WebhookDelivery` logs, BI `grouped_totals` + Recharts charts + `expenses`/`crm_leads` sources, AppBuilder typed validation + CRUD table UI, DataImport CSV upload/mapping/`employees`+`invoices`/rollback, AI `draft_customer_invoice` + provider ping, SaaS quota guards & plan switching, IAM user & role editors | Complete | Phase62WaveCPlatformAutomationTest + Vitest + Vite build |
 | **Phase 63 — Wave D (Commerce, Portal, Website & Verticals)** | POS split cash+card, loyalty points, refund reversal & barcode search; eCommerce saved carts, fixed/expiring coupons, shipping tracking & reviews UI; CRM activity scheduling timeline; Marketing segment import & campaign scheduling/UTMs; Partner Portal online quote acceptance; Website CMS section/SEO editor & public render route; Healthcare vitals/Rx/billing bridge; Education terms/grades/tuition invoicing; Grants budget lines & GL expense bridge | Complete | Phase63WaveDCommerceVerticalsTest + Vitest + Vite build |
+| **Phase 64 — SDK Parity, Recurring Scheduler & Public CMS Viewer** | Expanded `@funaos/sdk` typed methods for Wave A–D endpoints + unit tests; daily scheduled `funaos:run-recurring` command (`RunRecurringJournalsCommand` + `routes/console.php`) with audit trail; unauthenticated Public Website CMS Viewer (`/site/:slug` via `PublicSitePage`) linked from CMS Preview; and expanded Vitest + live Chrome Playwright E2E coverage | Complete | Phase64SchedulerSdkAndPublicSiteTest + SdkClient.test.ts + 6/6 Chrome E2E + Vite build |
 
 ## 2. Verification Summary (2026-12-03)
 
 - **Deployment Configs**: Both `docker-compose.yml` and `docker-compose.prod.yml` (with `.env.production.example`) validated cleanly via `docker compose config --quiet`.
 - **Backend Migrations & Seeders**: All migrations including Wave A–D (`2026_12_03_000001`–`000004`) applied cleanly to live SQLite and verified with `RefreshDatabase` across PHPUnit.
 - **Backend Code Style**: `./vendor/bin/pint` passed with zero style violations across all backend PHP files.
-- **Backend Tests**: `php artisan test` — **124 passed (1,587 assertions)** in `148.02s` across Unit & Feature suites (SQLite `:memory:`).
-- **Frontend & SDK Verification**: `@funaos/sdk` TypeScript check (`tsc --noEmit`) passed with zero errors; `npm test` (Vitest) — **79 passed** across 3 test files (`SdkClient.test.ts`, `CorePages.test.tsx`, `ModulePages.test.tsx`) covering **100% (41 / 41)** frontend Page components + `@funaos/sdk`; `npm run build` (`tsc -b && vite build`) transformed **2,241 modules** cleanly in `4.40s`; `npx playwright test --reporter=list` passed (**5 passed in 1.1m** against live Chrome covering AI Assistant Drawer, Keyboard Shortcuts modal, Recently Visited dock, Spotlight `Cmd+K` Enter navigation, 1-click Quick Create, all 41 live Chrome routes & end-to-end ERP workflows).
+- **Backend Tests**: `php artisan test` — **126 passed (1,609 assertions)** in `183.26s` across Unit & Feature suites (SQLite `:memory:`).
+- **Frontend & SDK Verification**: `@funaos/sdk` TypeScript check (`tsc --noEmit`) passed with zero errors; `npm test` (Vitest) — **82 passed** across 3 test files (`SdkClient.test.ts`, `CorePages.test.tsx`, `ModulePages.test.tsx`) covering **100% (42 / 42)** frontend Page components + `@funaos/sdk`; `npm run build` (`tsc -b && vite build`) transformed **2,242 modules** cleanly in `4.24s`; `npx playwright test --reporter=list` passed (**6 passed in 1.3m** against live Chrome covering BI grouped analytics, published Website CMS `/site/:slug` viewer, AI Assistant Drawer, Keyboard Shortcuts modal, Recently Visited dock, Spotlight `Cmd+K` Enter navigation, 1-click Quick Create, all 40 authenticated live Chrome routes & end-to-end ERP workflows).
 
 ## 3. Remaining Environment & Optional Future Items
 

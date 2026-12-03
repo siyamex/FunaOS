@@ -206,4 +206,133 @@ export class FunaClient {
   exportIamRolesCsv() {
     return this.fetchCsv('/iam/roles/export');
   }
+
+  // Wave A-D Typed Client Methods
+  disposeAsset(assetId: string, payload: { disposal_amount: number; disposal_date?: string }) {
+    return this.request<Record<string, unknown>>(`/accounting/assets/${assetId}/dispose`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  createRecurringJournal(payload: {
+    name: string;
+    journal_id: string;
+    frequency: 'monthly' | 'quarterly' | 'annual';
+    next_run_date: string;
+    lines: Array<{ account_id: string; debit?: number; credit?: number; label?: string }>;
+  }) {
+    return this.request<Record<string, unknown>>('/accounting/recurring', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  runRecurringJournal(templateId: string) {
+    return this.request<Record<string, unknown>>(`/accounting/recurring/${templateId}/run`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+  }
+
+  updateEmployee(employeeId: string, payload: Record<string, unknown>) {
+    return this.request<Record<string, unknown>>(`/hr/employees/${employeeId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  updateApplicantStage(applicantId: string, stage: string) {
+    return this.request<Record<string, unknown>>(`/hr/applicants/${applicantId}/stage`, {
+      method: 'PATCH',
+      body: JSON.stringify({ stage }),
+    });
+  }
+
+  assignHelpdeskTicket(ticketId: string, assignedToUserId: string) {
+    return this.request<Record<string, unknown>>(`/helpdesk/tickets/${ticketId}/assign`, {
+      method: 'PATCH',
+      body: JSON.stringify({ assigned_to_user_id: assignedToUserId }),
+    });
+  }
+
+  listWebhookDeliveries() {
+    return this.request<{ data: Record<string, unknown>[] }>('/webhooks/deliveries');
+  }
+
+  rollbackImportBatch(batchId: string) {
+    return this.request<Record<string, unknown>>(`/data-import/batches/${batchId}/rollback`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+  }
+
+  testAiProvider(providerId: string) {
+    return this.request<Record<string, unknown>>(`/ai/providers/${providerId}/test`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+  }
+
+  refundPosOrder(orderId: string) {
+    return this.request<Record<string, unknown>>(`/pos/orders/${orderId}/refund`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+  }
+
+  saveEcommerceCart(payload: {
+    session_key: string;
+    customer_email?: string;
+    items: Array<{ product_id?: string; name?: string; quantity: number; unit_price: number }>;
+  }) {
+    return this.request<Record<string, unknown>>('/ecommerce/cart', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  acceptPortalQuote(orderId: string, payload: { accepted_by: string; acceptance_note?: string }) {
+    return this.request<Record<string, unknown>>(`/portal/orders/${orderId}/accept`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  getPublicWebsitePage(slug: string) {
+    return this.request<{
+      data: {
+        id: string;
+        slug: string;
+        title: string;
+        seo_title?: string | null;
+        seo_description?: string | null;
+        sections?: Array<{ type?: string; heading?: string; body?: string; cta_label?: string; cta_href?: string }>;
+        status: string;
+        version?: number;
+        locale?: string;
+      };
+    }>(`/website/public/${encodeURIComponent(slug)}`);
+  }
+
+  billHealthcareEncounter(encounterId: string, payload: { fee: number; description?: string }) {
+    return this.request<Record<string, unknown>>(`/healthcare/encounters/${encounterId}/bill`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  billEducationEnrollment(enrollmentId: string) {
+    return this.request<Record<string, unknown>>(`/education/enrollments/${enrollmentId}/invoice`, {
+      method: 'POST',
+      body: JSON.stringify({}),
+    });
+  }
+
+  createGrantBudgetLine(programId: string, payload: { category: string; allocated_amount: number }) {
+    return this.request<Record<string, unknown>>(`/grants/programs/${programId}/budget-lines`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
 }

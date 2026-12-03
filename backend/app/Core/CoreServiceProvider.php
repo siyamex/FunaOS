@@ -4,6 +4,7 @@ namespace App\Core;
 
 use App\Core\Audit\Services\AuditLogService;
 use App\Core\Console\Commands\RunOperationalAlertsCommand;
+use App\Core\Console\Commands\RunRecurringJournalsCommand;
 use App\Core\IAM\Services\PasswordPolicyService;
 use App\Core\IAM\Services\PermissionEvaluator;
 use App\Core\IAM\Services\TotpService;
@@ -145,7 +146,10 @@ class CoreServiceProvider extends ServiceProvider
         $registry->register(new GrantsModule);
 
         if ($this->app->runningInConsole()) {
-            $this->commands([RunOperationalAlertsCommand::class]);
+            $this->commands([
+                RunOperationalAlertsCommand::class,
+                RunRecurringJournalsCommand::class,
+            ]);
         }
     }
 }

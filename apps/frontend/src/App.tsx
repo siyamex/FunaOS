@@ -47,6 +47,7 @@ const PortalPage = lazy(() => import('@/modules/pages/PortalPage').then((m) => (
 const HealthcarePage = lazy(() => import('@/modules/pages/HealthcarePage').then((m) => ({ default: m.HealthcarePage })));
 const EducationPage = lazy(() => import('@/modules/pages/EducationPage').then((m) => ({ default: m.EducationPage })));
 const GrantsPage = lazy(() => import('@/modules/pages/GrantsPage').then((m) => ({ default: m.GrantsPage })));
+const PublicSitePage = lazy(() => import('@/modules/pages/PublicSitePage').then((m) => ({ default: m.PublicSitePage })));
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -80,6 +81,7 @@ export function App() {
         <Suspense fallback={<PageFallback />}>
           <Routes>
             <Route path="/login" element={<LoginPage />} />
+            <Route path="/site/:slug" element={<PublicSitePage />} />
             <Route
               path="/"
               element={
