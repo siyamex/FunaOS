@@ -173,20 +173,35 @@ funa/
 ├── docs/                    # Architecture, PRD, API Spec, Security Model, Assets & Screenshots
 ├── scripts/                 # PostgreSQL/storage backup & restore scripts
 ├── .github/workflows/       # GitHub Actions CI (PostgreSQL 17 backend + Vitest/Vite frontend)
-└── docker-compose.yml       # Nginx, Backend, Queue Worker, Frontend, Postgres 17, Redis, Meilisearch
+├── docker-compose.yml       # Local Docker Dev Stack (Nginx, Backend, Worker, Vite, Postgres 17, Redis, Meilisearch)
+└── docker-compose.prod.yml  # Hardened Production Stack (Static Nginx SPA, PHP 8.4 OPcache, Worker, Scheduler, MinIO)
 ```
 
 ---
 
 ## 🚀 Quick Start
 
-### Option 1: Docker Compose (Full Production Stack)
+### Option 1A: Production Stack (`docker-compose.prod.yml`)
+
+1. **Configure production secrets**:
+   ```bash
+   cp .env.production.example .env
+   ```
+2. **Build & boot hardened containers** (`nginx` static SPA, `backend` PHP 8.4-FPM OPcache, `worker`, `scheduler`, `postgres`, `redis`, `meilisearch`, `minio`):
+   ```bash
+   docker compose --env-file .env -f docker-compose.prod.yml up -d --build
+   docker compose --env-file .env -f docker-compose.prod.yml exec backend php artisan migrate --force
+   docker compose --env-file .env -f docker-compose.prod.yml exec backend php artisan db:seed --class=CorePlatformSeeder
+   ```
+3. **Verify health endpoints**: `http://localhost:8080/healthz` and `http://localhost:8080/api/v1/system/health`.
+
+### Option 1B: Docker Compose Dev Stack (`docker-compose.yml`)
 
 1. **Configure environment**:
    ```bash
    cp .env.example .env
    ```
-2. **Boot all containers** (`nginx`, `backend`, `worker`, `frontend`, `postgres`, `redis`, `meilisearch`):
+2. **Boot dev containers** (`nginx`, `backend`, `worker`, `frontend`, `postgres`, `redis`, `meilisearch`):
    ```bash
    docker compose up -d --build
    ```
@@ -259,7 +274,7 @@ Automated CI runs via [`.github/workflows/ci.yml`](.github/workflows/ci.yml) aga
 | [API Specification](docs/API_SPECIFICATION.md) | Full v1 endpoints, filters, exports & domain error codes |
 | [Security & Threat Model](docs/SECURITY.md) | Auth, MFA, WebAuthn, formula CSV sanitization & audit chains |
 | [Testing Strategy](docs/TESTING_STRATEGY.md) | PHPUnit, Vitest & Playwright verification matrix |
-| [Implementation Status](docs/IMPLEMENTATION_STATUS.md) | Phase 1–58 delivery & verification log |
+| [Implementation Status](docs/IMPLEMENTATION_STATUS.md) | Phase 1–59 delivery & verification log |
 | [Deployment & Backup](docs/DEPLOYMENT_AND_BACKUP.md) | Container deployment & backup/restore scripts |
 | [Developer SDK](docs/DEVELOPER_SDK.md) | Authoring modular extensions with `@funaos/sdk` |
 | [User Guide](docs/USER_GUIDE.md) | Operator workflows across FunaOS workspaces |

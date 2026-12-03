@@ -1,0 +1,45 @@
+FROM php:8.4-fpm-alpine
+
+RUN apk add --no-cache \
+    bash \
+    curl \
+    fcgi \
+    icu-dev \
+    libpq-dev \
+    libzip-dev \
+    oniguruma-dev \
+    unzip \
+    zip \
+    $PHPIZE_DEPS \
+    && docker-php-ext-install \
+        bcmath \
+        intl \
+        mbstring \
+        opcache \
+        pcntl \
+        pdo_pgsql \
+        zip \
+    && pecl install redis \
+    && docker-php-ext-enable redis \
+    && apk del $PHPIZE_DEPS \
+    && rm -rf /tmp/pear
+
+COPY --from=composer:2.8 /usr/bin/composer /usr/bin/composer
+
+WORKDIR /var/www/html
+
+COPY backend/composer.json backend/composer.lock ./
+RUN composer install --no-dev --prefer-dist --no-interaction --no-scripts --optimize-autoloader
+
+COPY backend/ ./
+COPY infrastructure/docker/php/opcache.ini /usr/local/etc/php/conf.d/opcache.ini
+COPY infrastructure/docker/php/entrypoint.prod.sh /usr/local/bin/entrypoint.prod.sh
+RUN printf '[www]\nping.path = /ping\nping.response = pong\npm = dynamic\npm.max_children = 24\npm.start_servers = 4\npm.min_spare_servers = 2\npm.max_spare_servers = 8\n' > /usr/local/etc/php-fpm.d/zz-funaos.conf \
+    && chmod +x /usr/local/bin/entrypoint.prod.sh \
+    && chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache
+
+HEALTHCHECK --interval=15s --timeout=5s --retries=3 \
+    CMD SCRIPT_NAME=/ping SCRIPT_FILENAME=/ping REQUEST_METHOD=GET cgi-fcgi -bind -connect 127.0.0.1:9000 || exit 1
+
+ENTRYPOINT ["/usr/local/bin/entrypoint.prod.sh"]
+CMD ["php-fpm"]
