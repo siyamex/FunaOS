@@ -13,6 +13,7 @@ import {
   LogOut,
   Menu,
   Pin,
+  Plus,
   Search,
   ShieldCheck,
   Sparkles,
@@ -57,6 +58,7 @@ export function AppShell() {
   const [notifOpen, setNotifOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
   const [launchpadOpen, setLaunchpadOpen] = useState(false);
+  const [quickCreateOpen, setQuickCreateOpen] = useState(false);
   const [navFilter, setNavFilter] = useState('');
   const [launchpadGroup, setLaunchpadGroup] = useState('All');
 
@@ -359,7 +361,7 @@ export function AppShell() {
       {/* Main Column */}
       <div className="flex min-w-0 flex-1 flex-col">
         {/* Floating Glass Topbar */}
-        <header className="liquid-glass mx-3 mt-3 flex h-14 shrink-0 items-center justify-between gap-3 rounded-2xl px-4 lg:mx-6">
+        <header className="liquid-glass relative z-30 mx-3 mt-3 flex h-14 shrink-0 items-center justify-between gap-3 rounded-2xl px-4 lg:mx-6">
           <div className="flex items-center gap-2.5">
             <button
               type="button"
@@ -379,6 +381,46 @@ export function AppShell() {
               <LayoutGrid className="h-3.5 w-3.5 text-indigo-500" />
               <span className="hidden sm:inline">Apps</span>
             </button>
+
+            <div className="relative">
+              <button
+                type="button"
+                onClick={() => setQuickCreateOpen((o) => !o)}
+                aria-label="Quick Create"
+                className="inline-flex items-center gap-1 rounded-xl border border-white/80 bg-white/70 px-2.5 py-1.5 text-xs font-semibold text-slate-700 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] transition hover:bg-white hover:text-indigo-600"
+              >
+                <Plus className="h-3.5 w-3.5 text-emerald-600" />
+                <span className="hidden md:inline">Quick</span>
+              </button>
+              {quickCreateOpen && (
+                <div className="liquid-glass-elevated absolute left-0 z-40 mt-2 w-60 rounded-2xl p-2">
+                  <p className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                    Global Quick Jump
+                  </p>
+                  {[
+                    { label: 'New Contact Partner', path: '/contacts', appId: 'contacts', icon: 'Users' },
+                    { label: 'New Customer Invoice', path: '/invoicing', appId: 'invoicing', icon: 'Receipt' },
+                    { label: 'New Sales Quotation', path: '/sales', appId: 'sales', icon: 'TrendingUp' },
+                    { label: 'New Purchase Request', path: '/purchase', appId: 'purchase', icon: 'ShoppingCart' },
+                    { label: 'New Product SKU', path: '/products', appId: 'products', icon: 'Package' },
+                    { label: 'New Helpdesk Ticket', path: '/helpdesk', appId: 'helpdesk', icon: 'LifeBuoy' },
+                  ].map((qa) => (
+                    <button
+                      key={qa.path}
+                      type="button"
+                      onClick={() => {
+                        setQuickCreateOpen(false);
+                        navigate(qa.path);
+                      }}
+                      className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left text-xs font-medium text-slate-700 transition hover:bg-white/80 hover:text-slate-950"
+                    >
+                      <AppIcon appKey={qa.appId} iconName={qa.icon} size="xs" />
+                      <span>{qa.label}</span>
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
 
             <button
               type="button"

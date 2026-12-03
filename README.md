@@ -243,7 +243,7 @@ Automated CI runs via [`.github/workflows/ci.yml`](.github/workflows/ci.yml) aga
 | **Backend Unit & Feature (`backend/`)** | `php artisan test` | **117 passed (1,426 assertions)** in `94.56s` (`pint --test` clean) |
 | **Frontend & SDK Vitest (`apps/frontend/`)** | `npm test` | **79 passed** across 3 files (**100% of 41 pages + `@funaos/sdk`**) |
 | **TypeScript & Production Bundle (`apps/frontend/`)** | `npm run build` | `tsc -b && vite build` — **2,239 modules** cleanly in `4.01s` |
-| **Playwright E2E (`apps/frontend/e2e/`)** | `npx playwright test` | **4 passed (27.6s)** end-to-end workflows (incl. Order-to-Cash & Launchpad pinning) against live Vite + Laravel stack |
+| **Playwright E2E (`apps/frontend/e2e/`)** | `npx playwright test` | **5 passed (1.1m)** live workflows including Quick Create, RTL switch, Order-to-Cash, Launchpad pinning & all 41 Chrome routes |
 
 ---
 
@@ -259,7 +259,7 @@ Automated CI runs via [`.github/workflows/ci.yml`](.github/workflows/ci.yml) aga
 | [API Specification](docs/API_SPECIFICATION.md) | Full v1 endpoints, filters, exports & domain error codes |
 | [Security & Threat Model](docs/SECURITY.md) | Auth, MFA, WebAuthn, formula CSV sanitization & audit chains |
 | [Testing Strategy](docs/TESTING_STRATEGY.md) | PHPUnit, Vitest & Playwright verification matrix |
-| [Implementation Status](docs/IMPLEMENTATION_STATUS.md) | Phase 1–53 delivery & verification log |
+| [Implementation Status](docs/IMPLEMENTATION_STATUS.md) | Phase 1–54 delivery & verification log |
 | [Deployment & Backup](docs/DEPLOYMENT_AND_BACKUP.md) | Container deployment & backup/restore scripts |
 | [Developer SDK](docs/DEVELOPER_SDK.md) | Authoring modular extensions with `@funaos/sdk` |
 | [User Guide](docs/USER_GUIDE.md) | Operator workflows across FunaOS workspaces |

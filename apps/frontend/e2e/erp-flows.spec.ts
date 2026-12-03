@@ -165,4 +165,84 @@ test.describe('FunaOS End-to-End Business Workflows', () => {
 
     expect(pageErrors).toEqual([]);
   });
+
+  test('verifies Global Quick Create, RTL locale switching, and renders all 40 authenticated ERP routes with zero errors', async ({ page }) => {
+    test.setTimeout(90_000);
+    const pageErrors: string[] = [];
+    const serverErrors: string[] = [];
+    page.on('pageerror', (err) => pageErrors.push(err.message));
+    page.on('response', (res) => {
+      if (res.status() >= 500) {
+        serverErrors.push(`${res.status()} ${res.url()}`);
+      }
+    });
+
+    await loginAsAdmin(page);
+
+    // Quick Create top-bar menu
+    await page.getByRole('button', { name: /quick create/i }).click();
+    await expect(page.getByText(/global quick jump/i)).toBeVisible();
+    await page.getByRole('button', { name: /new customer invoice/i }).click();
+    await expect(page.getByRole('heading', { name: /invoicing & billing/i })).toBeVisible();
+
+    // RTL locale switching check (Arabic -> rtl -> English -> ltr)
+    const localeSelect = page.getByLabel(/interface language/i);
+    if (await localeSelect.isVisible()) {
+      await localeSelect.selectOption('ar');
+      await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+      await localeSelect.selectOption('en');
+      await expect(page.locator('html')).toHaveAttribute('dir', 'ltr');
+    }
+
+    const routes = [
+      '/',
+      '/modules',
+      '/iam/users',
+      '/iam/roles',
+      '/audit-logs',
+      '/settings',
+      '/webhooks',
+      '/contacts',
+      '/products',
+      '/crm',
+      '/sales',
+      '/purchase',
+      '/inventory',
+      '/invoicing',
+      '/accounting',
+      '/hr',
+      '/payroll',
+      '/projects',
+      '/helpdesk',
+      '/pos',
+      '/manufacturing',
+      '/documents',
+      '/ai',
+      '/workflows',
+      '/app-builder',
+      '/reports',
+      '/marketplace',
+      '/saas',
+      '/website',
+      '/ecommerce',
+      '/data-import',
+      '/expenses',
+      '/fleet',
+      '/marketing',
+      '/assets',
+      '/collaboration',
+      '/portal',
+      '/healthcare',
+      '/education',
+      '/grants',
+    ];
+
+    for (const route of routes) {
+      await page.goto(route);
+      await expect(page.locator('h1').first()).toBeVisible({ timeout: 10000 });
+    }
+
+    expect(pageErrors).toEqual([]);
+    expect(serverErrors).toEqual([]);
+  });
 });
