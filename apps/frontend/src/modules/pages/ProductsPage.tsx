@@ -9,6 +9,7 @@ import { DataTable } from '@/components/ui/DataTable';
 import { Dialog, DialogContent } from '@/components/ui/Dialog';
 import { Input, Label } from '@/components/ui/Input';
 import { apiDownload, apiRequest } from '@/lib/api';
+import { useQuickCreateTrigger } from '@/lib/useQuickCreateTrigger';
 import { useAppStore } from '@/store/useAppStore';
 
 interface ProductRow {
@@ -38,6 +39,10 @@ export function ProductsPage() {
   const { addToast } = useAppStore();
   const [tab, setTab] = useState<'catalog' | 'pricelists'>('catalog');
   const [open, setOpen] = useState(false);
+  useQuickCreateTrigger(() => {
+    setTab('catalog');
+    setOpen(true);
+  });
   const [sku, setSku] = useState('');
   const [barcode, setBarcode] = useState('');
   const [name, setName] = useState('');

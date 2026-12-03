@@ -9,6 +9,7 @@ import { DataTable } from '@/components/ui/DataTable';
 import { Dialog, DialogContent } from '@/components/ui/Dialog';
 import { Input, Label } from '@/components/ui/Input';
 import { apiDownload, apiRequest } from '@/lib/api';
+import { useQuickCreateTrigger } from '@/lib/useQuickCreateTrigger';
 import { useAppStore } from '@/store/useAppStore';
 
 interface ContactRow {
@@ -41,6 +42,7 @@ export function ContactsPage() {
   const queryClient = useQueryClient();
   const { addToast } = useAppStore();
   const [open, setOpen] = useState(false);
+  useQuickCreateTrigger(() => setOpen(true));
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');

@@ -54,6 +54,17 @@ export function AppShell() {
     document.documentElement.lang = locale;
   }, [locale]);
 
+  useEffect(() => {
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') {
+        setQuickCreateOpen(false);
+        setNotifOpen(false);
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, []);
+
   const [mobileNavOpen, setMobileNavOpen] = useState(false);
   const [notifOpen, setNotifOpen] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
@@ -385,7 +396,10 @@ export function AppShell() {
             <div className="relative">
               <button
                 type="button"
-                onClick={() => setQuickCreateOpen((o) => !o)}
+                onClick={() => {
+                  setNotifOpen(false);
+                  setQuickCreateOpen((o) => !o);
+                }}
                 aria-label="Quick Create"
                 className="inline-flex items-center gap-1 rounded-xl border border-white/80 bg-white/70 px-2.5 py-1.5 text-xs font-semibold text-slate-700 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] transition hover:bg-white hover:text-indigo-600"
               >
@@ -393,32 +407,35 @@ export function AppShell() {
                 <span className="hidden md:inline">Quick</span>
               </button>
               {quickCreateOpen && (
-                <div className="liquid-glass-elevated absolute left-0 z-40 mt-2 w-60 rounded-2xl p-2">
-                  <p className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
-                    Global Quick Jump
-                  </p>
-                  {[
-                    { label: 'New Contact Partner', path: '/contacts', appId: 'contacts', icon: 'Users' },
-                    { label: 'New Customer Invoice', path: '/invoicing', appId: 'invoicing', icon: 'Receipt' },
-                    { label: 'New Sales Quotation', path: '/sales', appId: 'sales', icon: 'TrendingUp' },
-                    { label: 'New Purchase Request', path: '/purchase', appId: 'purchase', icon: 'ShoppingCart' },
-                    { label: 'New Product SKU', path: '/products', appId: 'products', icon: 'Package' },
-                    { label: 'New Helpdesk Ticket', path: '/helpdesk', appId: 'helpdesk', icon: 'LifeBuoy' },
-                  ].map((qa) => (
-                    <button
-                      key={qa.path}
-                      type="button"
-                      onClick={() => {
-                        setQuickCreateOpen(false);
-                        navigate(qa.path);
-                      }}
-                      className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left text-xs font-medium text-slate-700 transition hover:bg-white/80 hover:text-slate-950"
-                    >
-                      <AppIcon appKey={qa.appId} iconName={qa.icon} size="xs" />
-                      <span>{qa.label}</span>
-                    </button>
-                  ))}
-                </div>
+                <>
+                  <div className="fixed inset-0 z-30" onClick={() => setQuickCreateOpen(false)} aria-hidden="true" />
+                  <div className="liquid-glass-elevated absolute left-0 z-40 mt-2 w-60 rounded-2xl p-2">
+                    <p className="px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-slate-400">
+                      Global Quick Create
+                    </p>
+                    {[
+                      { label: 'New Contact Partner', path: '/contacts?create=1', appId: 'contacts', icon: 'Users' },
+                      { label: 'New Customer Invoice', path: '/invoicing?create=1', appId: 'invoicing', icon: 'Receipt' },
+                      { label: 'New Sales Quotation', path: '/sales?create=1', appId: 'sales', icon: 'TrendingUp' },
+                      { label: 'New Purchase Request', path: '/purchase?create=1', appId: 'purchase', icon: 'ShoppingCart' },
+                      { label: 'New Product SKU', path: '/products?create=1', appId: 'products', icon: 'Package' },
+                      { label: 'New Helpdesk Ticket', path: '/helpdesk?create=1', appId: 'helpdesk', icon: 'LifeBuoy' },
+                    ].map((qa) => (
+                      <button
+                        key={qa.path}
+                        type="button"
+                        onClick={() => {
+                          setQuickCreateOpen(false);
+                          navigate(qa.path);
+                        }}
+                        className="flex w-full items-center gap-2.5 rounded-xl px-2.5 py-1.5 text-left text-xs font-medium text-slate-700 transition hover:bg-white/80 hover:text-slate-950"
+                      >
+                        <AppIcon appKey={qa.appId} iconName={qa.icon} size="xs" />
+                        <span>{qa.label}</span>
+                      </button>
+                    ))}
+                  </div>
+                </>
               )}
             </div>
 
@@ -478,7 +495,10 @@ export function AppShell() {
             <div className="relative">
               <button
                 type="button"
-                onClick={() => setNotifOpen((o) => !o)}
+                onClick={() => {
+                  setQuickCreateOpen(false);
+                  setNotifOpen((o) => !o);
+                }}
                 aria-label="Notifications"
                 className="relative rounded-xl border border-white/85 bg-white/70 p-2 text-slate-600 backdrop-blur-md transition hover:bg-white"
               >

@@ -7,6 +7,7 @@ import { Card } from '@/components/ui/Card';
 import { Dialog, DialogContent } from '@/components/ui/Dialog';
 import { Input, Label } from '@/components/ui/Input';
 import { apiDownload, apiRequest } from '@/lib/api';
+import { useQuickCreateTrigger } from '@/lib/useQuickCreateTrigger';
 import { useAppStore } from '@/store/useAppStore';
 
 interface TicketRow {
@@ -35,6 +36,7 @@ export function HelpdeskPage() {
   const queryClient = useQueryClient();
   const { addToast } = useAppStore();
   const [open, setOpen] = useState(false);
+  useQuickCreateTrigger(() => setOpen(true));
   const [subject, setSubject] = useState('');
   const [description, setDescription] = useState('');
   const [priority, setPriority] = useState<'low' | 'medium' | 'high' | 'urgent'>('medium');

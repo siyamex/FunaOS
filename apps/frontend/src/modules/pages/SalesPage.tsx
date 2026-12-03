@@ -7,6 +7,7 @@ import { Card } from '@/components/ui/Card';
 import { Dialog, DialogContent } from '@/components/ui/Dialog';
 import { Input, Label } from '@/components/ui/Input';
 import { apiDownload, apiRequest } from '@/lib/api';
+import { useQuickCreateTrigger } from '@/lib/useQuickCreateTrigger';
 import { useAppStore } from '@/store/useAppStore';
 
 interface SalesOrderLineRow {
@@ -46,6 +47,10 @@ export function SalesPage() {
   const { addToast } = useAppStore();
   const [tab, setTab] = useState<'orders' | 'subscriptions'>('orders');
   const [open, setOpen] = useState(false);
+  useQuickCreateTrigger(() => {
+    setTab('orders');
+    setOpen(true);
+  });
   const [contactId, setContactId] = useState('');
   const [productId, setProductId] = useState('');
   const [quantity, setQuantity] = useState('2');

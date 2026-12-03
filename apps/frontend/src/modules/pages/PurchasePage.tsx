@@ -7,6 +7,7 @@ import { Card } from '@/components/ui/Card';
 import { Dialog, DialogContent } from '@/components/ui/Dialog';
 import { Input, Label } from '@/components/ui/Input';
 import { apiDownload, apiRequest } from '@/lib/api';
+import { useQuickCreateTrigger } from '@/lib/useQuickCreateTrigger';
 import { useAppStore } from '@/store/useAppStore';
 
 interface PoLineRow {
@@ -31,6 +32,7 @@ export function PurchasePage() {
   const queryClient = useQueryClient();
   const { addToast } = useAppStore();
   const [open, setOpen] = useState(false);
+  useQuickCreateTrigger(() => setOpen(true));
   const [supplierId, setSupplierId] = useState('');
   const [productId, setProductId] = useState('');
   const [quantity, setQuantity] = useState('10');

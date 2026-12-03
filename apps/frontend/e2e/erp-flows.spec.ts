@@ -179,10 +179,12 @@ test.describe('FunaOS End-to-End Business Workflows', () => {
 
     await loginAsAdmin(page);
 
-    // Quick Create top-bar menu
+    // Quick Create top-bar menu opens target creation modal in 1 click
     await page.getByRole('button', { name: /quick create/i }).click();
-    await expect(page.getByText(/global quick jump/i)).toBeVisible();
+    await expect(page.getByText(/global quick create/i)).toBeVisible();
     await page.getByRole('button', { name: /new customer invoice/i }).click();
+    await expect(page.getByRole('heading', { name: /create billing document/i })).toBeVisible({ timeout: 10000 });
+    await page.getByRole('button', { name: /close dialog/i }).click();
     await expect(page.getByRole('heading', { name: /invoicing & billing/i })).toBeVisible();
 
     // RTL locale switching check (Arabic -> rtl -> English -> ltr)

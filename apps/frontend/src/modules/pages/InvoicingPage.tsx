@@ -7,6 +7,7 @@ import { Card } from '@/components/ui/Card';
 import { Dialog, DialogContent } from '@/components/ui/Dialog';
 import { Input, Label } from '@/components/ui/Input';
 import { apiDownload, apiRequest } from '@/lib/api';
+import { useQuickCreateTrigger } from '@/lib/useQuickCreateTrigger';
 import { RecordCommentsPanel } from '@/modules/components/RecordCommentsPanel';
 import { useAppStore } from '@/store/useAppStore';
 
@@ -29,6 +30,7 @@ export function InvoicingPage() {
   const queryClient = useQueryClient();
   const { addToast } = useAppStore();
   const [createOpen, setCreateOpen] = useState(false);
+  useQuickCreateTrigger(() => setCreateOpen(true));
   const [invoiceType, setInvoiceType] = useState<'customer_invoice' | 'customer_credit_note' | 'supplier_bill' | 'supplier_debit_note'>('customer_invoice');
   const [contactId, setContactId] = useState('');
   const [desc, setDesc] = useState('Consulting Services');
