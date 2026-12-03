@@ -46,6 +46,8 @@ export function MarketingPage() {
   const [campChannel, setCampChannel] = useState<'email' | 'sms' | 'social'>('email');
   const [campSubject, setCampSubject] = useState('');
   const [campBody, setCampBody] = useState('');
+  const [campScheduledAt, setCampScheduledAt] = useState('');
+  const [campUtmSource, setCampUtmSource] = useState('');
 
   const { data: res } = useQuery({
     queryKey: ['marketing-overview'],
@@ -95,6 +97,19 @@ export function MarketingPage() {
     },
   });
 
+  const importContactsMutation = useMutation({
+    mutationFn: () =>
+      apiRequest<{ imported_count: number }>(`/marketing/lists/${activeListId}/import-contacts`, {
+        method: 'POST',
+        body: JSON.stringify({ segment: 'customers' }),
+      }),
+    onSuccess: async (resp) => {
+      await queryClient.invalidateQueries({ queryKey: ['marketing-overview'] });
+      addToast({ title: `Imported ${resp.data.imported_count} customer contacts`, variant: 'success' });
+    },
+    onError: (e: Error) => addToast({ title: 'Import failed', description: e.message, variant: 'error' }),
+  });
+
   const sendCampaignMutation = useMutation({
     mutationFn: () =>
       apiRequest('/marketing/campaigns', {
@@ -105,12 +120,16 @@ export function MarketingPage() {
           channel: campChannel,
           subject: campSubject,
           body: campBody,
+          ...(campScheduledAt ? { scheduled_at: campScheduledAt } : {}),
+          ...(campUtmSource.trim() ? { utm_source: campUtmSource.trim() } : {}),
         }),
       }),
     onSuccess: async () => {
       setCampName('');
       setCampSubject('');
       setCampBody('');
+      setCampScheduledAt('');
+      setCampUtmSource('');
       await queryClient.invalidateQueries({ queryKey: ['marketing-overview'] });
       addToast({ title: 'Campaign dispatched to consented contacts', variant: 'success' });
     },
@@ -189,9 +208,14 @@ export function MarketingPage() {
               <Mail className="h-4 w-4 text-indigo-600" /> Mailing Lists & Subscribers
             </h2>
             {activeList && (
-              <Button size="sm" variant="outline" onClick={exportAudience}>
-                <Download className="h-3.5 w-3.5" /> Export Audience CSV
-              </Button>
+              <div className="flex flex-wrap gap-1.5">
+                <Button size="sm" variant="secondary" loading={importContactsMutation.isPending} onClick={() => importContactsMutation.mutate()}>
+                  <UserPlus className="h-3.5 w-3.5" /> Import CRM Customers
+                </Button>
+                <Button size="sm" variant="outline" onClick={exportAudience}>
+                  <Download className="h-3.5 w-3.5" /> Export Audience CSV
+                </Button>
+              </div>
             )}
           </div>
           <div className="mb-4 flex flex-wrap gap-2">
@@ -269,6 +293,16 @@ export function MarketingPage() {
             <div>
               <Label>Subject</Label>
               <Input value={campSubject} onChange={(e) => setCampSubject(e.target.value)} placeholder="Announcing FunaOS 2.0" required />
+            </div>
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <Label>Schedule (Optional)</Label>
+                <Input type="datetime-local" value={campScheduledAt} onChange={(e) => setCampScheduledAt(e.target.value)} />
+              </div>
+              <div>
+                <Label>UTM Source (Optional)</Label>
+                <Input value={campUtmSource} onChange={(e) => setCampUtmSource(e.target.value)} placeholder="newsletter" />
+              </div>
             </div>
             <div>
               <Label>Message Body</Label>

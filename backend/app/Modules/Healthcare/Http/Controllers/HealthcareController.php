@@ -7,8 +7,10 @@ use App\Core\ModuleEngine\Services\ModuleRegistry;
 use App\Core\Shared\CsvExport;
 use App\Core\Shared\Exceptions\DomainException;
 use App\Core\Tenancy\CompanyContext;
+use App\Modules\Contacts\Models\Contact;
 use App\Modules\Healthcare\Models\HealthcareEncounter;
 use App\Modules\Healthcare\Models\HealthcarePatient;
+use App\Modules\Invoicing\Services\InvoiceService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Symfony\Component\HttpFoundation\StreamedResponse;
@@ -19,6 +21,7 @@ class HealthcareController
         private readonly CompanyContext $context,
         private readonly ModuleRegistry $modules,
         private readonly AuditLogService $audit,
+        private readonly InvoiceService $invoices,
     ) {}
 
     public function overview(Request $request): JsonResponse
@@ -83,6 +86,9 @@ class HealthcareController
             'chief_complaint' => ['required', 'string', 'max:255'],
             'clinical_notes' => ['nullable', 'string'],
             'diagnosis_code' => ['nullable', 'string', 'max:64'],
+            'vitals' => ['nullable', 'array'],
+            'soap_notes' => ['nullable', 'array'],
+            'prescriptions' => ['nullable', 'array'],
         ]);
 
         $patient = HealthcarePatient::query()->findOrFail($data['patient_id']);
@@ -101,9 +107,12 @@ class HealthcareController
         $this->ensureEnabled();
         $encounter = HealthcareEncounter::query()->findOrFail($id);
         $data = $request->validate([
-            'status' => ['required', 'in:scheduled,in_progress,completed,cancelled'],
+            'status' => ['sometimes', 'in:scheduled,in_progress,completed,cancelled'],
             'clinical_notes' => ['nullable', 'string'],
             'diagnosis_code' => ['nullable', 'string', 'max:64'],
+            'vitals' => ['nullable', 'array'],
+            'soap_notes' => ['nullable', 'array'],
+            'prescriptions' => ['nullable', 'array'],
         ]);
 
         $previousStatus = $encounter->status;
@@ -115,6 +124,54 @@ class HealthcareController
         ]);
 
         return response()->json(['data' => $encounter->fresh()->load('patient:id,mrn,full_name')]);
+    }
+
+    public function billEncounter(Request $request, string $id): JsonResponse
+    {
+        $this->ensureEnabled();
+        $encounter = HealthcareEncounter::query()->with('patient')->findOrFail($id);
+        if ($encounter->invoice_id) {
+            throw new DomainException('Encounter has already been billed to an invoice.', 'ENCOUNTER_ALREADY_BILLED', 422);
+        }
+
+        $data = $request->validate([
+            'fee' => ['required', 'numeric', 'gt:0'],
+            'description' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $company = $this->context->company();
+        $patientName = $encounter->patient?->full_name ?? 'Clinic Patient';
+        $mrn = $encounter->patient?->mrn ?? $encounter->id;
+        $contact = Contact::query()->firstOrCreate(
+            ['company_id' => $company->id, 'email' => strtolower($mrn).'@patients.local'],
+            [
+                'tenant_id' => $company->tenant_id,
+                'type' => 'individual',
+                'is_customer' => true,
+                'name' => $patientName,
+                'phone' => $encounter->patient?->phone,
+                'currency_code' => $company->currency_code,
+            ],
+        );
+
+        $invoice = $this->invoices->createInvoice(
+            company: $company,
+            contact: $contact,
+            invoiceType: 'customer_invoice',
+            lines: [[
+                'description' => $data['description'] ?? "Clinical Consultation ({$encounter->encounter_type}) — {$encounter->chief_complaint}",
+                'quantity' => '1',
+                'unit_price' => (string) $data['fee'],
+                'tax_rate_percent' => '0',
+            ]],
+            notes: "Patient MRN: {$mrn}, Diagnosis: ".($encounter->diagnosis_code ?? 'Pending'),
+            actor: $request->user(),
+            postImmediately: false,
+        );
+
+        $encounter->update(['invoice_id' => $invoice->id]);
+
+        return response()->json(['data' => ['encounter' => $encounter->fresh()->load('patient:id,mrn,full_name'), 'invoice' => $invoice]], 201);
     }
 
     public function exportEncountersCsv(Request $request): StreamedResponse

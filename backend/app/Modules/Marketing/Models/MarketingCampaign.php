@@ -12,11 +12,11 @@ class MarketingCampaign extends Model
 {
     use BelongsToCompany, BelongsToTenant, HasUuids;
 
-    protected $fillable = ['tenant_id', 'company_id', 'list_id', 'name', 'channel', 'subject', 'body', 'status', 'recipients_count', 'sent_at'];
+    protected $fillable = ['tenant_id', 'company_id', 'list_id', 'name', 'channel', 'utm_source', 'utm_campaign', 'subject', 'body', 'status', 'recipients_count', 'sent_at', 'scheduled_at'];
 
     protected function casts(): array
     {
-        return ['recipients_count' => 'integer', 'sent_at' => 'datetime'];
+        return ['recipients_count' => 'integer', 'sent_at' => 'datetime', 'scheduled_at' => 'datetime'];
     }
 
     public function list(): BelongsTo

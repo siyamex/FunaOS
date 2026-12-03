@@ -14,6 +14,7 @@ use App\Modules\Inventory\Models\Warehouse;
 use App\Modules\Inventory\Services\InventoryService;
 use App\Modules\Invoicing\Models\Invoice;
 use App\Modules\Invoicing\Models\InvoiceLine;
+use App\Modules\Invoicing\Services\InvoiceService;
 use App\Modules\Pos\Models\PosOrder;
 use App\Modules\Pos\Models\PosShift;
 use App\Modules\Products\Models\Product;
@@ -30,6 +31,7 @@ class PosController
         private readonly InventoryService $inventory,
         private readonly AccountingService $accounting,
         private readonly AuditLogService $audit,
+        private readonly InvoiceService $invoices,
     ) {}
 
     public function overview(): JsonResponse
@@ -150,13 +152,16 @@ class PosController
     {
         $orders = PosOrder::query()
             ->where('pos_shift_id', $shift->id)
-            ->get(['payment_method', 'grand_total']);
+            ->get(['payment_method', 'cash_amount', 'card_amount', 'grand_total', 'refunded_amount', 'status']);
 
         $cashSales = '0.000000';
         $cardSales = '0.000000';
         $splitSales = '0.000000';
 
         foreach ($orders as $order) {
+            if ($order->status === 'refunded') {
+                continue;
+            }
             $amt = (string) $order->grand_total;
             if ($order->payment_method === 'cash') {
                 $cashSales = Decimal::add($cashSales, $amt);
@@ -164,6 +169,12 @@ class PosController
                 $cardSales = Decimal::add($cardSales, $amt);
             } else {
                 $splitSales = Decimal::add($splitSales, $amt);
+                if ($order->cash_amount !== null) {
+                    $cashSales = Decimal::add($cashSales, (string) $order->cash_amount);
+                }
+                if ($order->card_amount !== null) {
+                    $cardSales = Decimal::add($cardSales, (string) $order->card_amount);
+                }
             }
         }
 
@@ -198,6 +209,8 @@ class PosController
             'pos_shift_id' => ['required', 'uuid'],
             'client_tx_id' => ['required', 'string', 'max:64'],
             'payment_method' => ['required', 'in:cash,card,split'],
+            'cash_amount' => ['nullable', 'numeric', 'min:0'],
+            'card_amount' => ['nullable', 'numeric', 'min:0'],
             'contact_id' => ['nullable', 'uuid'],
             'lines' => ['required', 'array', 'min:1'],
             'lines.*.product_id' => ['required', 'uuid'],
@@ -299,8 +312,31 @@ class PosController
             $je = $this->accounting->postInvoiceJournal($invoice, $company, $request->user());
             $invoice->update(['status' => 'posted', 'journal_entry_id' => $je->id, 'posted_by' => $request->user()->id, 'posted_at' => now()]);
 
-            $payMethod = $data['payment_method'] === 'cash' ? 'cash' : 'card';
-            $this->accounting->registerPayment($company, $invoice->fresh(), $grand, now()->toDateString(), $payMethod, $receiptNumber, $request->user());
+            $cashAmt = null;
+            $cardAmt = null;
+            if ($data['payment_method'] === 'split') {
+                $cashAmt = Decimal::normalize((string) ($data['cash_amount'] ?? Decimal::round(Decimal::div($grand, '2'), 2)));
+                $cardAmt = Decimal::normalize((string) ($data['card_amount'] ?? Decimal::sub($grand, $cashAmt)));
+                if (Decimal::comp(Decimal::add($cashAmt, $cardAmt), $grand) !== 0) {
+                    throw new DomainException('Split cash and card amounts must equal the order grand total.', 'INVALID_SPLIT_PAYMENT', 422);
+                }
+                if (Decimal::comp($cashAmt, '0') > 0) {
+                    $this->accounting->registerPayment($company, $invoice->fresh(), $cashAmt, now()->toDateString(), 'cash', $receiptNumber.'-CASH', $request->user());
+                }
+                if (Decimal::comp($cardAmt, '0') > 0) {
+                    $this->accounting->registerPayment($company, $invoice->fresh(), $cardAmt, now()->toDateString(), 'card', $receiptNumber.'-CARD', $request->user());
+                }
+            } else {
+                $payMethod = $data['payment_method'] === 'cash' ? 'cash' : 'card';
+                $this->accounting->registerPayment($company, $invoice->fresh(), $grand, now()->toDateString(), $payMethod, $receiptNumber, $request->user());
+            }
+
+            if ($contact->email !== 'walkin@pos.local') {
+                $pointsEarned = (int) floor(((float) $grand) / 10);
+                if ($pointsEarned > 0) {
+                    $contact->increment('loyalty_points', $pointsEarned);
+                }
+            }
 
             $posOrder = PosOrder::query()->create([
                 'pos_shift_id' => $shift->id,
@@ -308,6 +344,8 @@ class PosController
                 'receipt_number' => $receiptNumber,
                 'contact_id' => $contact->id,
                 'payment_method' => $data['payment_method'],
+                'cash_amount' => $cashAmt,
+                'card_amount' => $cardAmt,
                 'subtotal' => $subtotal,
                 'tax_total' => $taxTotal,
                 'grand_total' => $grand,
@@ -321,6 +359,64 @@ class PosController
         });
 
         return response()->json(['data' => ['order' => $posOrder, 'idempotent_replay' => false]], 201);
+    }
+
+    public function refundOrder(Request $request, string $id): JsonResponse
+    {
+        $this->ensureEnabled();
+        $order = PosOrder::query()->findOrFail($id);
+        if ($order->status === 'refunded') {
+            throw new DomainException('POS order has already been refunded.', 'POS_ALREADY_REFUNDED', 422);
+        }
+
+        $company = $this->context->company();
+        $shift = PosShift::query()->findOrFail($order->pos_shift_id);
+        $warehouse = Warehouse::query()->findOrFail($shift->warehouse_id);
+
+        $updated = DB::transaction(function () use ($order, $company, $warehouse, $request) {
+            if ($order->invoice_id) {
+                $invoice = Invoice::query()->with(['contact', 'lines.product'])->find($order->invoice_id);
+                if ($invoice) {
+                    foreach ($invoice->lines as $line) {
+                        if ($line->product && $line->product->product_type === 'storable') {
+                            $this->inventory->recordMove(
+                                product: $line->product,
+                                warehouse: $warehouse,
+                                moveType: 'return',
+                                quantityDelta: (string) $line->quantity,
+                                reference: 'RMA-'.$order->receipt_number,
+                                unitCost: $line->product->cost_price,
+                                sourceType: 'pos_refund',
+                                sourceId: $order->id,
+                                actor: $request->user(),
+                            );
+                        }
+                    }
+
+                    $this->invoices->createReversalNote(
+                        source: $invoice,
+                        company: $company,
+                        actor: $request->user(),
+                        postImmediately: true,
+                        notes: "POS Refund for {$order->receipt_number}",
+                    );
+                }
+            }
+
+            $order->update([
+                'status' => 'refunded',
+                'refunded_amount' => $order->grand_total,
+            ]);
+
+            $this->audit->record('pos.order.refunded', 'pos_order', $order->id, null, [
+                'receipt' => $order->receipt_number,
+                'refunded_amount' => (string) $order->grand_total,
+            ]);
+
+            return $order->fresh();
+        });
+
+        return response()->json(['data' => $updated]);
     }
 
     private function ensureEnabled(): void

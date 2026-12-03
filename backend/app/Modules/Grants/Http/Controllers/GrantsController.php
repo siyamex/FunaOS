@@ -8,6 +8,10 @@ use App\Core\Shared\CsvExport;
 use App\Core\Shared\Decimal;
 use App\Core\Shared\Exceptions\DomainException;
 use App\Core\Tenancy\CompanyContext;
+use App\Modules\Accounting\Models\Account;
+use App\Modules\Accounting\Models\Journal;
+use App\Modules\Accounting\Services\AccountingService;
+use App\Modules\Grants\Models\GrantBudgetLine;
 use App\Modules\Grants\Models\GrantDisbursement;
 use App\Modules\Grants\Models\GrantProgram;
 use Illuminate\Http\JsonResponse;
@@ -21,13 +25,14 @@ class GrantsController
         private readonly CompanyContext $context,
         private readonly ModuleRegistry $modules,
         private readonly AuditLogService $audit,
+        private readonly AccountingService $accounting,
     ) {}
 
     public function overview(): JsonResponse
     {
         $this->ensureEnabled();
 
-        $programs = GrantProgram::query()->with('disbursements')->orderByDesc('created_at')->get()->map(function (GrantProgram $p) {
+        $programs = GrantProgram::query()->with(['disbursements', 'budgetLines'])->orderByDesc('created_at')->get()->map(function (GrantProgram $p) {
             return [
                 ...$p->toArray(),
                 'remaining_balance' => Decimal::normalize(Decimal::sub((string) $p->total_awarded, (string) $p->total_disbursed)),
@@ -35,6 +40,25 @@ class GrantsController
         });
 
         return response()->json(['data' => $programs]);
+    }
+
+    public function storeBudgetLine(Request $request, string $programId): JsonResponse
+    {
+        $this->ensureEnabled();
+        $program = GrantProgram::query()->findOrFail($programId);
+        $data = $request->validate([
+            'category' => ['required', 'string', 'max:120'],
+            'allocated_amount' => ['required', 'numeric', 'gt:0'],
+        ]);
+
+        $line = GrantBudgetLine::query()->create([
+            'grant_program_id' => $program->id,
+            'category' => $data['category'],
+            'allocated_amount' => Decimal::normalize((string) $data['allocated_amount']),
+            'spent_amount' => Decimal::normalize('0'),
+        ]);
+
+        return response()->json(['data' => $line], 201);
     }
 
     public function storeProgram(Request $request): JsonResponse
@@ -75,9 +99,13 @@ class GrantsController
             'amount' => ['required', 'numeric', 'gt:0'],
             'disbursed_date' => ['nullable', 'date'],
             'reference_code' => ['nullable', 'string', 'max:64'],
+            'budget_line_id' => ['nullable', 'uuid'],
+            'post_to_gl' => ['boolean'],
         ]);
 
-        $disbursement = DB::transaction(function () use ($programId, $data) {
+        $company = $this->context->company();
+
+        $disbursement = DB::transaction(function () use ($programId, $data, $company, $request) {
             /** @var GrantProgram $program */
             $program = GrantProgram::query()->lockForUpdate()->findOrFail($programId);
             if ($program->status !== 'active') {
@@ -98,15 +126,54 @@ class GrantsController
                 );
             }
 
+            $budgetLine = null;
+            if (! empty($data['budget_line_id'])) {
+                $budgetLine = GrantBudgetLine::query()
+                    ->where('grant_program_id', $program->id)
+                    ->lockForUpdate()
+                    ->findOrFail($data['budget_line_id']);
+                $nextLineSpent = Decimal::add((string) $budgetLine->spent_amount, $amount);
+                if ($program->restricted && Decimal::comp($nextLineSpent, (string) $budgetLine->allocated_amount) > 0) {
+                    throw new DomainException("Disbursement exceeds budget line [{$budgetLine->category}] allocation.", 'BUDGET_LINE_EXCEEDED', 422);
+                }
+            }
+
+            $jeId = null;
+            if (! empty($data['post_to_gl'])) {
+                $this->accounting->ensureDefaultCoa($company);
+                $expAccount = Account::query()->withoutGlobalScopes()->where('company_id', $company->id)->where('code', '6000')->firstOrFail();
+                $bankAccount = Account::query()->withoutGlobalScopes()->where('company_id', $company->id)->where('code', '1010')->firstOrFail();
+                $journal = Journal::query()->withoutGlobalScopes()->where('company_id', $company->id)->where('code', 'BNK')->firstOrFail();
+                $je = $this->accounting->createAndPostEntry(
+                    company: $company,
+                    journal: $journal,
+                    entryDate: $data['disbursed_date'] ?? now()->toDateString(),
+                    lines: [
+                        ['account_id' => $expAccount->id, 'description' => "Grant {$program->grant_code}: {$data['purpose']}", 'debit' => $amount, 'credit' => '0'],
+                        ['account_id' => $bankAccount->id, 'description' => "Beneficiary: {$data['beneficiary_name']}", 'debit' => '0', 'credit' => $amount],
+                    ],
+                    reference: $data['reference_code'] ?? $program->grant_code,
+                    sourceType: 'grant_disbursement',
+                    sourceId: $program->id,
+                    actor: $request->user(),
+                );
+                $jeId = $je->id;
+            }
+
             $item = GrantDisbursement::query()->create([
                 'grant_program_id' => $program->id,
+                'budget_line_id' => $budgetLine?->id,
                 'purpose' => $data['purpose'],
                 'beneficiary_name' => $data['beneficiary_name'],
                 'amount' => $amount,
                 'disbursed_date' => $data['disbursed_date'] ?? now()->toDateString(),
                 'reference_code' => $data['reference_code'] ?? null,
+                'journal_entry_id' => $jeId,
             ]);
 
+            if ($budgetLine) {
+                $budgetLine->update(['spent_amount' => Decimal::add((string) $budgetLine->spent_amount, $amount)]);
+            }
             $program->update(['total_disbursed' => $nextDisbursed]);
 
             return $item;

@@ -54,6 +54,19 @@ export function PortalPage() {
     onError: (e: Error) => addToast({ title: 'Ticket failed', description: e.message, variant: 'error' }),
   });
 
+  const acceptOrderMutation = useMutation({
+    mutationFn: (orderId: string) =>
+      apiRequest(`/portal/orders/${orderId}/accept`, {
+        method: 'POST',
+        body: JSON.stringify({ accepted_by: partners.find((p) => p.id === activePartnerId)?.name || 'Portal Customer' }),
+      }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['partner-portal'] });
+      addToast({ title: 'Quotation accepted & confirmed', variant: 'success' });
+    },
+    onError: (e: Error) => addToast({ title: 'Acceptance failed', description: e.message, variant: 'error' }),
+  });
+
   const exportStatementCsv = async () => {
     try {
       const qs = activePartnerId ? `?contact_id=${encodeURIComponent(activePartnerId)}` : '';
@@ -130,7 +143,14 @@ export function PortalPage() {
                   <div className="font-mono font-semibold text-slate-900">{so.order_number}</div>
                   <div className="text-xs text-slate-500">Total: {so.grand_total}</div>
                 </div>
-                <Badge variant="neutral">{so.status}</Badge>
+                <div className="flex items-center gap-2">
+                  <Badge variant="neutral">{so.status}</Badge>
+                  {(so.status === 'draft' || so.status === 'sent' || so.status === 'approved') && (
+                    <Button size="sm" variant="outline" loading={acceptOrderMutation.isPending} onClick={() => acceptOrderMutation.mutate(so.id)}>
+                      Accept Quote
+                    </Button>
+                  )}
+                </div>
               </div>
             ))}
             {(payload?.sales_orders ?? []).length === 0 && <p className="text-xs text-slate-500">No sales orders for this partner.</p>}

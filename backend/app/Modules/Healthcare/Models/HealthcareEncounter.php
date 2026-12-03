@@ -22,6 +22,10 @@ class HealthcareEncounter extends Model
         'scheduled_at',
         'chief_complaint',
         'clinical_notes',
+        'vitals',
+        'soap_notes',
+        'prescriptions',
+        'invoice_id',
         'diagnosis_code',
     ];
 
@@ -29,6 +33,9 @@ class HealthcareEncounter extends Model
     {
         return [
             'scheduled_at' => 'datetime',
+            'vitals' => 'array',
+            'soap_notes' => 'array',
+            'prescriptions' => 'array',
         ];
     }
 

@@ -23,6 +23,10 @@ interface EncounterRow {
   status: string;
   chief_complaint: string;
   diagnosis_code?: string | null;
+  clinical_notes?: string | null;
+  vitals?: { bp?: string; temp_c?: number } | null;
+  prescriptions?: Array<{ drug: string; dosage: string }> | null;
+  invoice_id?: string | null;
   patient?: { id: string; mrn: string; full_name: string } | null;
 }
 
@@ -35,6 +39,10 @@ export function HealthcarePage() {
   const [patientId, setPatientId] = useState('');
   const [clinician, setClinician] = useState('Dr. Mariyam Ali');
   const [complaint, setComplaint] = useState('');
+  const [vitalsBp, setVitalsBp] = useState('');
+  const [vitalsTemp, setVitalsTemp] = useState('');
+  const [rxDrug, setRxDrug] = useState('');
+  const [diagnosisInput, setDiagnosisInput] = useState<Record<string, string>>({});
   const [search, setSearch] = useState('');
 
   const { data: res } = useQuery({
@@ -83,10 +91,15 @@ export function HealthcarePage() {
           clinician_name: clinician,
           encounter_type: 'outpatient',
           chief_complaint: complaint,
+          ...(vitalsBp || vitalsTemp ? { vitals: { ...(vitalsBp ? { bp: vitalsBp } : {}), ...(vitalsTemp ? { temp_c: Number(vitalsTemp) } : {}) } } : {}),
+          ...(rxDrug.trim() ? { prescriptions: [{ drug: rxDrug.trim(), dosage: 'As directed' }] } : {}),
         }),
       }),
     onSuccess: async () => {
       setComplaint('');
+      setVitalsBp('');
+      setVitalsTemp('');
+      setRxDrug('');
       await queryClient.invalidateQueries({ queryKey: ['healthcare-overview'] });
       addToast({ title: 'Clinical encounter logged', variant: 'success' });
     },
@@ -94,15 +107,28 @@ export function HealthcarePage() {
   });
 
   const completeMutation = useMutation({
-    mutationFn: (id: string) =>
+    mutationFn: ({ id, diagnosis }: { id: string; diagnosis?: string }) =>
       apiRequest(`/healthcare/encounters/${id}`, {
         method: 'PATCH',
-        body: JSON.stringify({ status: 'completed', diagnosis_code: 'ICD-Z00.0' }),
+        body: JSON.stringify({ status: 'completed', diagnosis_code: diagnosis || 'ICD-Z00.0' }),
       }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['healthcare-overview'] });
       addToast({ title: 'Encounter marked completed', variant: 'success' });
     },
+  });
+
+  const billMutation = useMutation({
+    mutationFn: (id: string) =>
+      apiRequest<{ invoice: { invoice_number: string } }>(`/healthcare/encounters/${id}/bill`, {
+        method: 'POST',
+        body: JSON.stringify({ fee: 95 }),
+      }),
+    onSuccess: async (resp) => {
+      await queryClient.invalidateQueries({ queryKey: ['healthcare-overview'] });
+      addToast({ title: `Draft bill ${resp.data.invoice.invoice_number} created`, variant: 'success' });
+    },
+    onError: (e: Error) => addToast({ title: 'Billing failed', description: e.message, variant: 'error' }),
   });
 
   return (
@@ -181,6 +207,11 @@ export function HealthcarePage() {
               </select>
               <Input value={clinician} onChange={(e) => setClinician(e.target.value)} placeholder="Clinician Name" required />
               <Input value={complaint} onChange={(e) => setComplaint(e.target.value)} placeholder="Chief complaint" required />
+              <div className="grid grid-cols-2 gap-2">
+                <Input value={vitalsBp} onChange={(e) => setVitalsBp(e.target.value)} placeholder="BP (120/80)" />
+                <Input value={vitalsTemp} type="number" step="0.1" onChange={(e) => setVitalsTemp(e.target.value)} placeholder="Temp °C" />
+              </div>
+              <Input value={rxDrug} onChange={(e) => setRxDrug(e.target.value)} placeholder="Prescription (optional)" />
               <Button type="submit" variant="secondary" className="w-full" disabled={createEncounterMutation.isPending}>
                 Schedule Encounter
               </Button>
@@ -196,16 +227,34 @@ export function HealthcarePage() {
                 <div>
                   <div className="font-semibold text-slate-900">
                     {enc.patient?.full_name} <span className="font-mono text-slate-500">({enc.patient?.mrn})</span>
+                    {enc.diagnosis_code && <Badge variant="info" className="ml-2">{enc.diagnosis_code}</Badge>}
                   </div>
                   <div className="text-slate-600">
                     {enc.clinician_name} · {enc.chief_complaint}
+                    {enc.vitals?.bp ? ` · BP ${enc.vitals.bp}` : ''}
+                    {enc.prescriptions?.[0] ? ` · Rx: ${enc.prescriptions[0].drug}` : ''}
                   </div>
                 </div>
-                <div className="flex items-center gap-2">
+                <div className="flex flex-wrap items-center gap-2">
                   <Badge variant={enc.status === 'completed' ? 'success' : 'neutral'}>{enc.status}</Badge>
                   {enc.status !== 'completed' && (
-                    <Button size="sm" variant="outline" onClick={() => completeMutation.mutate(enc.id)}>
-                      Complete
+                    <>
+                      <Input
+                        className="h-7 w-24 text-[11px]"
+                        placeholder="ICD-10"
+                        value={diagnosisInput[enc.id] ?? ''}
+                        onChange={(e) => setDiagnosisInput({ ...diagnosisInput, [enc.id]: e.target.value })}
+                      />
+                      <Button size="sm" variant="outline" onClick={() => completeMutation.mutate({ id: enc.id, diagnosis: diagnosisInput[enc.id] })}>
+                        Complete
+                      </Button>
+                    </>
+                  )}
+                  {enc.invoice_id ? (
+                    <Badge variant="success">Billed</Badge>
+                  ) : (
+                    <Button size="sm" variant="secondary" loading={billMutation.isPending} onClick={() => billMutation.mutate(enc.id)}>
+                      Bill Consultation
                     </Button>
                   )}
                 </div>

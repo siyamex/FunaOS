@@ -10,6 +10,7 @@ use App\Core\Shared\Exceptions\DomainException;
 use App\Core\Tenancy\CompanyContext;
 use App\Modules\Accounting\Services\AccountingService;
 use App\Modules\Contacts\Models\Contact;
+use App\Modules\Ecommerce\Models\EcommerceCart;
 use App\Modules\Ecommerce\Models\EcommerceCoupon;
 use App\Modules\Ecommerce\Models\EcommerceOrder;
 use App\Modules\Ecommerce\Models\ProductReview;
@@ -44,8 +45,30 @@ class EcommerceController
                 'coupons' => EcommerceCoupon::query()->orderBy('code')->get(),
                 'orders' => EcommerceOrder::query()->with('contact:id,name,email')->orderByDesc('created_at')->get(),
                 'reviews' => ProductReview::query()->orderByDesc('created_at')->limit(20)->get(),
+                'carts' => EcommerceCart::query()->orderByDesc('last_activity_at')->limit(20)->get(),
             ],
         ]);
+    }
+
+    public function saveCart(Request $request): JsonResponse
+    {
+        $this->ensureEnabled();
+        $data = $request->validate([
+            'session_key' => ['required', 'string', 'max:120'],
+            'customer_email' => ['nullable', 'email'],
+            'items' => ['required', 'array'],
+        ]);
+
+        $cart = EcommerceCart::query()->updateOrCreate(
+            ['session_key' => $data['session_key']],
+            [
+                'customer_email' => $data['customer_email'] ?? null,
+                'items' => $data['items'],
+                'last_activity_at' => now(),
+            ],
+        );
+
+        return response()->json(['data' => $cart]);
     }
 
     public function storeCoupon(Request $request): JsonResponse
@@ -53,12 +76,20 @@ class EcommerceController
         $this->ensureEnabled();
         $data = $request->validate([
             'code' => ['required', 'string', 'max:32', 'alpha_dash'],
-            'discount_percent' => ['required', 'numeric', 'gt:0', 'max:90'],
+            'discount_type' => ['sometimes', 'in:percent,fixed'],
+            'discount_percent' => ['required_without:discount_amount', 'numeric', 'gt:0', 'max:90'],
+            'discount_amount' => ['nullable', 'numeric', 'gt:0'],
+            'expires_at' => ['nullable', 'date'],
+            'max_uses' => ['nullable', 'integer', 'min:1'],
         ]);
 
         $coupon = EcommerceCoupon::query()->create([
             'code' => strtoupper($data['code']),
-            'discount_percent' => Decimal::normalize((string) $data['discount_percent']),
+            'discount_type' => $data['discount_type'] ?? 'percent',
+            'discount_percent' => Decimal::normalize((string) ($data['discount_percent'] ?? '0')),
+            'discount_amount' => isset($data['discount_amount']) ? Decimal::normalize((string) $data['discount_amount']) : null,
+            'expires_at' => $data['expires_at'] ?? null,
+            'max_uses' => $data['max_uses'] ?? null,
             'is_active' => true,
         ]);
 
@@ -86,6 +117,7 @@ class EcommerceController
             'customer_name' => ['required', 'string', 'max:255'],
             'customer_email' => ['required', 'email'],
             'coupon_code' => ['nullable', 'string', 'max:32'],
+            'shipping_address' => ['nullable', 'string', 'max:500'],
             'items' => ['required', 'array', 'min:1'],
             'items.*.product_id' => ['required', 'uuid'],
             'items.*.quantity' => ['required', 'numeric', 'gt:0'],
@@ -102,6 +134,12 @@ class EcommerceController
                 ->first();
             if (! $coupon) {
                 throw new DomainException('Invalid or inactive coupon code.', 'INVALID_COUPON', 422);
+            }
+            if ($coupon->expires_at && $coupon->expires_at->isPast()) {
+                throw new DomainException('Coupon code has expired.', 'COUPON_EXPIRED', 422);
+            }
+            if ($coupon->max_uses !== null && $coupon->usage_count >= $coupon->max_uses) {
+                throw new DomainException('Coupon usage limit reached.', 'COUPON_LIMIT_REACHED', 422);
             }
         }
 
@@ -125,13 +163,24 @@ class EcommerceController
             $soSeq = SalesOrder::query()->withoutGlobalScopes()->where('company_id', $company->id)->count() + 1;
             $soNum = sprintf('SO-WEB-%05d', $soSeq);
 
+            $remainingFixed = $coupon && $coupon->discount_type === 'fixed' && $coupon->discount_amount !== null
+                ? (string) $coupon->discount_amount
+                : '0.000000';
+
             foreach ($data['items'] as $item) {
                 $product = Product::query()->findOrFail($item['product_id']);
                 $qty = Decimal::normalize((string) $item['quantity']);
                 $gross = Decimal::mul($qty, $product->sale_price);
-                $disc = $coupon
-                    ? Decimal::round(Decimal::div(Decimal::mul($gross, $coupon->discount_percent), '100'), 2)
-                    : '0.00';
+                $disc = '0.00';
+                if ($coupon) {
+                    if ($coupon->discount_type === 'fixed' && Decimal::comp($remainingFixed, '0') > 0) {
+                        $applied = Decimal::comp($remainingFixed, $gross) >= 0 ? $gross : $remainingFixed;
+                        $disc = Decimal::round($applied, 2);
+                        $remainingFixed = Decimal::sub($remainingFixed, $applied);
+                    } else {
+                        $disc = Decimal::round(Decimal::div(Decimal::mul($gross, $coupon->discount_percent), '100'), 2);
+                    }
+                }
                 $lineSub = Decimal::round(Decimal::sub($gross, $disc), 2);
                 $lineTax = Decimal::round(Decimal::div(Decimal::mul($lineSub, $product->tax_rate_percent), '100'), 2);
                 $lineTotal = Decimal::add($lineSub, $lineTax);
@@ -231,6 +280,7 @@ class EcommerceController
                 'sales_order_id' => $so->id,
                 'invoice_id' => $inv->id,
                 'coupon_code' => $coupon?->code,
+                'shipping_address' => $data['shipping_address'] ?? null,
                 'subtotal' => $subtotal,
                 'discount_amount' => $discountTotal,
                 'tax_total' => $taxTotal,
@@ -251,11 +301,13 @@ class EcommerceController
         $this->ensureEnabled();
         $data = $request->validate([
             'status' => ['required', 'in:paid,packed,shipped,delivered,cancelled'],
+            'shipping_carrier' => ['nullable', 'string', 'max:64'],
+            'tracking_number' => ['nullable', 'string', 'max:120'],
         ]);
 
         $order = EcommerceOrder::query()->findOrFail($id);
         $previous = $order->status;
-        $order->update(['status' => $data['status']]);
+        $order->update($data);
 
         $this->audit->record('ecommerce.order.status_updated', 'ecommerce_order', $order->id, ['status' => $previous], [
             'order_number' => $order->order_number,

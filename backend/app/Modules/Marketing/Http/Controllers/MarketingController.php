@@ -7,11 +7,13 @@ use App\Core\ModuleEngine\Services\ModuleRegistry;
 use App\Core\Shared\CsvExport;
 use App\Core\Shared\Exceptions\DomainException;
 use App\Core\Tenancy\CompanyContext;
+use App\Modules\Contacts\Models\Contact;
 use App\Modules\Marketing\Models\MarketingCampaign;
 use App\Modules\Marketing\Models\MarketingList;
 use App\Modules\Marketing\Models\MarketingSubscriber;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Carbon;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class MarketingController
@@ -67,6 +69,33 @@ class MarketingController
         return response()->json(['data' => $sub], 201);
     }
 
+    public function importContacts(Request $request, string $listId): JsonResponse
+    {
+        $this->ensureEnabled();
+        $list = MarketingList::query()->findOrFail($listId);
+        $data = $request->validate([
+            'segment' => ['nullable', 'in:all,customers,suppliers'],
+        ]);
+
+        $query = Contact::query()->whereNotNull('email')->where('email', '!=', '');
+        if (($data['segment'] ?? 'all') === 'customers') {
+            $query->where('is_customer', true);
+        } elseif (($data['segment'] ?? 'all') === 'suppliers') {
+            $query->where('is_supplier', true);
+        }
+
+        $imported = 0;
+        foreach ($query->get(['name', 'email']) as $contact) {
+            MarketingSubscriber::query()->updateOrCreate(
+                ['list_id' => $list->id, 'email' => mb_strtolower((string) $contact->email)],
+                ['full_name' => $contact->name, 'consented' => true, 'unsubscribed_at' => null],
+            );
+            $imported++;
+        }
+
+        return response()->json(['data' => ['imported_count' => $imported, 'list' => $list->fresh()->load('subscribers')]]);
+    }
+
     public function unsubscribe(string $subscriberId): JsonResponse
     {
         $this->ensureEnabled();
@@ -120,6 +149,9 @@ class MarketingController
             'list_id' => ['required', 'uuid'],
             'name' => ['required', 'string', 'max:255'],
             'channel' => ['required', 'in:email,sms,social'],
+            'utm_source' => ['nullable', 'string', 'max:64'],
+            'utm_campaign' => ['nullable', 'string', 'max:120'],
+            'scheduled_at' => ['nullable', 'date'],
             'subject' => ['required', 'string', 'max:255'],
             'body' => ['required', 'string'],
         ]);
@@ -130,14 +162,24 @@ class MarketingController
             ->where('consented', true)
             ->count();
 
+        $scheduledAt = ! empty($data['scheduled_at']) ? Carbon::parse($data['scheduled_at']) : null;
+        $isFuture = $scheduledAt !== null && $scheduledAt->isFuture();
+
         $campaign = MarketingCampaign::query()->create([
             ...$data,
-            'status' => 'sent',
+            'status' => $isFuture ? 'scheduled' : 'sent',
             'recipients_count' => $consentedCount,
-            'sent_at' => now(),
+            'scheduled_at' => $scheduledAt,
+            'sent_at' => $isFuture ? null : now(),
         ]);
 
-        $this->audit->record('marketing.campaign.sent', 'marketing_campaign', $campaign->id, null, ['recipients' => $consentedCount]);
+        $this->audit->record(
+            $isFuture ? 'marketing.campaign.scheduled' : 'marketing.campaign.sent',
+            'marketing_campaign',
+            $campaign->id,
+            null,
+            ['recipients' => $consentedCount],
+        );
 
         return response()->json(['data' => $campaign->load('list')], 201);
     }

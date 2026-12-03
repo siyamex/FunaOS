@@ -13,7 +13,7 @@ class EcommerceOrder extends Model
 {
     use BelongsToCompany, BelongsToTenant, HasUuids;
 
-    protected $fillable = ['tenant_id', 'company_id', 'order_number', 'contact_id', 'sales_order_id', 'invoice_id', 'coupon_code', 'subtotal', 'discount_amount', 'tax_total', 'grand_total', 'status'];
+    protected $fillable = ['tenant_id', 'company_id', 'order_number', 'contact_id', 'sales_order_id', 'invoice_id', 'coupon_code', 'subtotal', 'discount_amount', 'tax_total', 'grand_total', 'status', 'shipping_address', 'shipping_carrier', 'tracking_number'];
 
     public function contact(): BelongsTo
     {

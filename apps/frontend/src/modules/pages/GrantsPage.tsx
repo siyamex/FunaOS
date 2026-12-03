@@ -19,6 +19,8 @@ interface GrantRow {
   currency_code: string;
   restricted: boolean;
   status?: string;
+  budget_lines?: Array<{ id: string; category: string; allocated_amount: string; spent_amount: string }>;
+  disbursements?: Array<{ id: string; purpose: string; beneficiary_name: string; amount: string; disbursed_date: string; journal_entry_id?: string | null }>;
 }
 
 export function GrantsPage() {
@@ -28,10 +30,15 @@ export function GrantsPage() {
   const [title, setTitle] = useState('');
   const [donor, setDonor] = useState('');
   const [awarded, setAwarded] = useState('50000');
+  const [restrictedGrant, setRestrictedGrant] = useState(true);
   const [selectedProgramId, setSelectedProgramId] = useState('');
   const [purpose, setPurpose] = useState('');
   const [beneficiary, setBeneficiary] = useState('');
   const [disbAmt, setDisbAmt] = useState('5000');
+  const [budgetLineId, setBudgetLineId] = useState('');
+  const [postToGl, setPostToGl] = useState(true);
+  const [newLineCat, setNewLineCat] = useState('');
+  const [newLineAmt, setNewLineAmt] = useState('10000');
 
   const { data: res } = useQuery({
     queryKey: ['grants-overview'],
@@ -51,7 +58,7 @@ export function GrantsPage() {
           donor_name: donor,
           total_awarded: Number(awarded),
           start_date: new Date().toISOString().slice(0, 10),
-          restricted: true,
+          restricted: restrictedGrant,
         }),
       }),
     onSuccess: async (created) => {
@@ -73,15 +80,32 @@ export function GrantsPage() {
           purpose,
           beneficiary_name: beneficiary,
           amount: Number(disbAmt),
+          ...(budgetLineId ? { budget_line_id: budgetLineId } : {}),
+          post_to_gl: postToGl,
         }),
       }),
     onSuccess: async () => {
       setPurpose('');
       setBeneficiary('');
       await queryClient.invalidateQueries({ queryKey: ['grants-overview'] });
-      addToast({ title: 'Restricted grant disbursement posted', variant: 'success' });
+      await queryClient.invalidateQueries({ queryKey: ['accounting-overview'] });
+      addToast({ title: 'Grant disbursement recorded', variant: 'success' });
     },
     onError: (e: Error) => addToast({ title: 'Blocked', description: e.message, variant: 'error' }),
+  });
+
+  const addBudgetLineMutation = useMutation({
+    mutationFn: ({ programId }: { programId: string }) =>
+      apiRequest(`/grants/programs/${programId}/budget-lines`, {
+        method: 'POST',
+        body: JSON.stringify({ category: newLineCat, allocated_amount: Number(newLineAmt) }),
+      }),
+    onSuccess: async () => {
+      setNewLineCat('');
+      await queryClient.invalidateQueries({ queryKey: ['grants-overview'] });
+      addToast({ title: 'Budget line added', variant: 'success' });
+    },
+    onError: (e: Error) => addToast({ title: 'Failed', description: e.message, variant: 'error' }),
   });
 
   const updateStatusMutation = useMutation({
@@ -148,6 +172,10 @@ export function GrantsPage() {
               <Label>Total Awarded Amount</Label>
               <Input type="number" value={awarded} onChange={(e) => setAwarded(e.target.value)} required />
             </div>
+            <label className="flex items-center gap-2 text-xs text-slate-700">
+              <input type="checkbox" checked={restrictedGrant} onChange={(e) => setRestrictedGrant(e.target.checked)} />
+              Enforce Restricted Fund Cap
+            </label>
             <Button type="submit" className="w-full" disabled={createGrantMutation.isPending}>
               Register Grant
             </Button>
@@ -166,7 +194,7 @@ export function GrantsPage() {
               </h3>
               <select
                 value={activeProgramId}
-                onChange={(e) => setSelectedProgramId(e.target.value)}
+                onChange={(e) => { setSelectedProgramId(e.target.value); setBudgetLineId(''); }}
                 className="w-full rounded-lg border border-slate-200 px-3 py-2 text-sm"
               >
                 {programs.map((p) => (
@@ -175,9 +203,32 @@ export function GrantsPage() {
                   </option>
                 ))}
               </select>
+              {(() => {
+                const activeProg = programs.find((p) => p.id === activeProgramId);
+                if (!activeProg?.budget_lines?.length) return null;
+                return (
+                  <select
+                    aria-label="Budget Line Allocation"
+                    value={budgetLineId}
+                    onChange={(e) => setBudgetLineId(e.target.value)}
+                    className="w-full rounded-lg border border-slate-200 px-3 py-2 text-xs"
+                  >
+                    <option value="">General Grant Pool</option>
+                    {activeProg.budget_lines.map((bl) => (
+                      <option key={bl.id} value={bl.id}>
+                        {bl.category} (Left: {(Number(bl.allocated_amount) - Number(bl.spent_amount)).toFixed(2)})
+                      </option>
+                    ))}
+                  </select>
+                );
+              })()}
               <Input value={beneficiary} onChange={(e) => setBeneficiary(e.target.value)} placeholder="Beneficiary / Partner" required />
               <Input value={purpose} onChange={(e) => setPurpose(e.target.value)} placeholder="Solar Water Filtration Kit" required />
               <Input type="number" value={disbAmt} onChange={(e) => setDisbAmt(e.target.value)} required />
+              <label className="flex items-center gap-2 text-xs text-slate-700">
+                <input type="checkbox" checked={postToGl} onChange={(e) => setPostToGl(e.target.checked)} />
+                Post Expense Entry to Accounting GL
+              </label>
               <Button type="submit" variant="secondary" className="w-full" disabled={disburseMutation.isPending}>
                 Disburse Funds
               </Button>
@@ -213,6 +264,35 @@ export function GrantsPage() {
                 <div>Disbursed: <strong>{Number(g.total_disbursed).toFixed(2)} {g.currency_code}</strong></div>
                 <div className="text-right text-emerald-700">Remaining: <strong>{Number(g.remaining_balance).toFixed(2)} {g.currency_code}</strong></div>
               </div>
+              {(g.budget_lines || []).length > 0 && (
+                <div className="mt-2 flex flex-wrap gap-1.5 text-[11px]">
+                  {(g.budget_lines || []).map((bl) => (
+                    <Badge key={bl.id} variant="info">
+                      {bl.category}: {Number(bl.spent_amount).toFixed(0)}/{Number(bl.allocated_amount).toFixed(0)}
+                    </Badge>
+                  ))}
+                </div>
+              )}
+              <div className="flex gap-2 pt-2 border-t border-slate-100">
+                <Input className="h-7 text-xs" placeholder="Budget category (e.g. Equipment)" value={newLineCat} onChange={(e) => setNewLineCat(e.target.value)} />
+                <Input className="h-7 w-28 text-xs" type="number" value={newLineAmt} onChange={(e) => setNewLineAmt(e.target.value)} />
+                <Button size="sm" variant="outline" disabled={!newLineCat.trim()} loading={addBudgetLineMutation.isPending} onClick={() => addBudgetLineMutation.mutate({ programId: g.id })}>
+                  Add Budget Line
+                </Button>
+              </div>
+              {(g.disbursements || []).length > 0 && (
+                <div className="mt-2 divide-y divide-slate-100 rounded border border-slate-100 px-2.5 text-[11px]">
+                  {(g.disbursements || []).slice(0, 5).map((disb) => (
+                    <div key={disb.id} className="flex items-center justify-between py-1.5">
+                      <span><strong>{disb.beneficiary_name}</strong> · {disb.purpose}</span>
+                      <div className="flex items-center gap-1.5">
+                        {disb.journal_entry_id && <Badge variant="success">GL Posted</Badge>}
+                        <span className="font-mono font-semibold">{Number(disb.amount).toFixed(2)}</span>
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              )}
             </Card>
           ))}
           {programs.length === 0 && <Card className="p-6 text-center text-xs text-slate-500">No donor grants configured yet.</Card>}

@@ -29,7 +29,7 @@ interface PosShiftRow {
 
 interface PosOverview {
   shifts: PosShiftRow[];
-  orders: Array<{ id: string; receipt_number: string; payment_method: string; grand_total: string; client_tx_id: string }>;
+  orders: Array<{ id: string; receipt_number: string; payment_method: string; grand_total: string; client_tx_id: string; status?: string }>;
 }
 
 interface ProductItem {
@@ -43,7 +43,10 @@ interface ProductItem {
 interface QueuedPosTx {
   client_tx_id: string;
   pos_shift_id: string;
-  payment_method: 'cash' | 'card';
+  payment_method: 'cash' | 'card' | 'split';
+  cash_amount?: number;
+  card_amount?: number;
+  contact_id?: string;
   lines: Array<{ product_id: string; quantity: number }>;
   estimated_total: number;
 }
@@ -56,6 +59,11 @@ export function PosPage() {
   const [offlineMode, setOfflineMode] = useState(false);
   const [closeShiftOpen, setCloseShiftOpen] = useState(false);
   const [closingCash, setClosingCash] = useState('250');
+  const [barcodeQuery, setBarcodeQuery] = useState('');
+  const [selectedCustomerId, setSelectedCustomerId] = useState('');
+  const [splitOpen, setSplitOpen] = useState(false);
+  const [splitCash, setSplitCash] = useState('0');
+  const [heldCart, setHeldCart] = useState<Array<{ product: ProductItem; quantity: number }>>([]);
   const [cart, setCart] = useState<Array<{ product: ProductItem; quantity: number }>>([]);
   const [queued, setQueued] = useState<QueuedPosTx[]>(() => {
     try {
@@ -73,6 +81,11 @@ export function PosPage() {
     queryKey: ['products'],
     queryFn: () => apiRequest<ProductItem[]>('/products'),
   });
+  const { data: contactsRes } = useQuery({
+    queryKey: ['pos-customers'],
+    queryFn: () => apiRequest<Array<{ id: string; name: string; loyalty_points?: number }>>('/contacts?role=customer'),
+  });
+  const customers = Array.isArray(contactsRes?.data) ? contactsRes.data : [];
 
   const activeShift = (overviewRes?.data.shifts || []).find((s) => s.status === 'open');
   const latestShift = activeShift || overviewRes?.data.shifts?.[0];
@@ -133,13 +146,28 @@ export function PosPage() {
     return sum + sub + tax;
   }, 0);
 
-  const handleCheckout = async (method: 'cash' | 'card') => {
+  const refundMutation = useMutation({
+    mutationFn: (orderId: string) => apiRequest(`/pos/orders/${orderId}/refund`, { method: 'POST' }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['pos-overview'] });
+      await queryClient.invalidateQueries({ queryKey: ['inventory-overview'] });
+      addToast({ title: 'POS order refunded & stock returned', variant: 'success' });
+    },
+    onError: (e: Error) => addToast({ title: 'Refund failed', description: e.message, variant: 'error' }),
+  });
+
+  const handleCheckout = async (method: 'cash' | 'card' | 'split') => {
     if (!activeShift || cart.length === 0) return;
+
+    const cashNum = method === 'split' ? Number(splitCash) : undefined;
+    const cardNum = method === 'split' ? Math.max(0, Number((cartTotal - Number(splitCash)).toFixed(2))) : undefined;
 
     const tx: QueuedPosTx = {
       client_tx_id: `pos-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
       pos_shift_id: activeShift.id,
       payment_method: method,
+      ...(method === 'split' ? { cash_amount: cashNum, card_amount: cardNum } : {}),
+      ...(selectedCustomerId ? { contact_id: selectedCustomerId } : {}),
       lines: cart.map((c) => ({ product_id: c.product.id, quantity: c.quantity })),
       estimated_total: cartTotal,
     };
@@ -149,6 +177,7 @@ export function PosPage() {
       setQueued(next);
       localStorage.setItem(OFFLINE_QUEUE_KEY, JSON.stringify(next));
       setCart([]);
+      setSplitOpen(false);
       addToast({ title: 'Saved to offline queue', description: 'Will sync idempotently when online.', variant: 'default' });
       return;
     }
@@ -156,9 +185,11 @@ export function PosPage() {
     try {
       await apiRequest('/pos/checkout', { method: 'POST', body: JSON.stringify(tx) });
       setCart([]);
+      setSplitOpen(false);
       await queryClient.invalidateQueries({ queryKey: ['pos-overview'] });
       await queryClient.invalidateQueries({ queryKey: ['inventory-overview'] });
       await queryClient.invalidateQueries({ queryKey: ['accounting-overview'] });
+      await queryClient.invalidateQueries({ queryKey: ['pos-customers'] });
       addToast({ title: 'Sale completed & posted to GL', variant: 'success' });
     } catch (e: any) {
       addToast({ title: 'Checkout failed', description: e.message, variant: 'error' });
@@ -227,19 +258,29 @@ export function PosPage() {
         </Card>
       ) : (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:col-span-2">
-            {(productsRes?.data || []).map((p) => (
-              <button
-                key={p.id}
-                type="button"
-                onClick={() => addToCart(p)}
-                className="rounded-xl border border-slate-200 bg-white p-4 text-left hover:border-indigo-400 hover:shadow-xs transition-all cursor-pointer"
-              >
-                <p className="font-mono text-xs text-slate-400">{p.sku}</p>
-                <p className="mt-1 text-sm font-semibold text-slate-900">{p.name}</p>
-                <p className="mt-2 text-sm font-bold text-indigo-600">${Number(p.sale_price).toFixed(2)}</p>
-              </button>
-            ))}
+          <div className="space-y-3 lg:col-span-2">
+            <Input
+              aria-label="Barcode or Product Search"
+              placeholder="Scan SKU / barcode or search catalog..."
+              value={barcodeQuery}
+              onChange={(e) => setBarcodeQuery(e.target.value)}
+            />
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {(productsRes?.data || [])
+                .filter((p) => !barcodeQuery.trim() || `${p.sku} ${p.name}`.toLowerCase().includes(barcodeQuery.trim().toLowerCase()))
+                .map((p) => (
+                  <button
+                    key={p.id}
+                    type="button"
+                    onClick={() => addToCart(p)}
+                    className="rounded-xl border border-slate-200 bg-white p-4 text-left hover:border-indigo-400 hover:shadow-xs transition-all cursor-pointer"
+                  >
+                    <p className="font-mono text-xs text-slate-400">{p.sku}</p>
+                    <p className="mt-1 text-sm font-semibold text-slate-900">{p.name}</p>
+                    <p className="mt-2 text-sm font-bold text-indigo-600">${Number(p.sale_price).toFixed(2)}</p>
+                  </button>
+                ))}
+            </div>
           </div>
 
           <Card className="p-4 flex flex-col justify-between space-y-4">
@@ -250,6 +291,21 @@ export function PosPage() {
                 </span>
                 <Badge variant="success">{activeShift.terminal_code}</Badge>
               </div>
+              {customers.length > 0 && (
+                <div className="mt-2">
+                  <select
+                    aria-label="Loyalty Customer"
+                    value={selectedCustomerId}
+                    onChange={(e) => setSelectedCustomerId(e.target.value)}
+                    className="h-8 w-full rounded border border-slate-200 bg-white px-2 text-xs"
+                  >
+                    <option value="">Walk-in Customer</option>
+                    {customers.map((c) => (
+                      <option key={c.id} value={c.id}>{c.name} ({c.loyalty_points ?? 0} pts)</option>
+                    ))}
+                  </select>
+                </div>
+              )}
               <div className="mt-3 space-y-2 text-xs">
                 {cart.length === 0 ? (
                   <p className="py-6 text-center text-slate-400">Tap products to add items</p>
@@ -264,14 +320,29 @@ export function PosPage() {
               </div>
             </div>
 
-            <div className="border-t border-slate-100 pt-3 space-y-3">
+            <div className="border-t border-slate-100 pt-3 space-y-2.5">
               <div className="flex justify-between text-sm font-bold text-slate-900">
                 <span>Total (incl. tax)</span>
                 <span>${cartTotal.toFixed(2)}</span>
               </div>
-              <div className="grid grid-cols-2 gap-2">
+              <div className="grid grid-cols-3 gap-1.5">
                 <Button variant="outline" disabled={cart.length === 0} onClick={() => handleCheckout('cash')}>Pay Cash</Button>
                 <Button disabled={cart.length === 0} onClick={() => handleCheckout('card')}>Pay Card</Button>
+                <Button variant="secondary" disabled={cart.length === 0} onClick={() => { setSplitCash((cartTotal / 2).toFixed(2)); setSplitOpen(true); }}>
+                  Split Pay
+                </Button>
+              </div>
+              <div className="flex gap-2">
+                {cart.length > 0 && (
+                  <Button size="sm" variant="ghost" className="w-full" onClick={() => { setHeldCart(cart); setCart([]); addToast({ title: 'Ticket held cleanly', variant: 'default' }); }}>
+                    Hold Ticket
+                  </Button>
+                )}
+                {heldCart.length > 0 && cart.length === 0 && (
+                  <Button size="sm" variant="outline" className="w-full" onClick={() => { setCart(heldCart); setHeldCart([]); }}>
+                    Resume Held ({heldCart.length})
+                  </Button>
+                )}
               </div>
             </div>
           </Card>
@@ -283,10 +354,20 @@ export function PosPage() {
           <h2 className="mb-3 text-sm font-semibold text-slate-900">Recent POS Receipts</h2>
           <div className="divide-y divide-slate-100 text-xs">
             {(overviewRes?.data.orders || []).map((o) => (
-              <div key={o.id} className="flex items-center justify-between py-2">
+              <div key={o.id} className="flex items-center justify-between gap-2 py-2">
                 <span className="font-mono font-semibold text-slate-800">{o.receipt_number}</span>
-                <Badge>{o.payment_method}</Badge>
-                <span className="font-mono font-bold text-slate-900">${Number(o.grand_total).toFixed(2)}</span>
+                <div className="flex items-center gap-2">
+                  <Badge>{o.payment_method}</Badge>
+                  <Badge variant={o.status === 'refunded' ? 'danger' : 'success'}>{o.status || 'completed'}</Badge>
+                </div>
+                <div className="flex items-center gap-2">
+                  <span className="font-mono font-bold text-slate-900">${Number(o.grand_total).toFixed(2)}</span>
+                  {o.status !== 'refunded' && (
+                    <Button size="sm" variant="ghost" loading={refundMutation.isPending} onClick={() => refundMutation.mutate(o.id)}>
+                      Refund
+                    </Button>
+                  )}
+                </div>
               </div>
             ))}
           </div>
@@ -338,6 +419,25 @@ export function PosPage() {
               </div>
             </div>
           )}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={splitOpen} onOpenChange={setSplitOpen}>
+        <DialogContent title="Split Cash & Card Checkout">
+          <div className="space-y-3 text-xs">
+            <p>Order Total: <strong>${cartTotal.toFixed(2)}</strong></p>
+            <div className="space-y-1">
+              <Label htmlFor="pos-split-cash">Cash Tendered</Label>
+              <Input id="pos-split-cash" type="number" step="0.01" value={splitCash} onChange={(e) => setSplitCash(e.target.value)} />
+            </div>
+            <p className="text-slate-600">
+              Remaining Card Amount: <strong>${Math.max(0, cartTotal - Number(splitCash || 0)).toFixed(2)}</strong>
+            </p>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button variant="outline" onClick={() => setSplitOpen(false)}>Cancel</Button>
+              <Button onClick={() => handleCheckout('split')}>Confirm Split Pay</Button>
+            </div>
+          </div>
         </DialogContent>
       </Dialog>
     </div>

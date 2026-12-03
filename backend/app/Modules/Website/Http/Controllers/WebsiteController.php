@@ -130,6 +130,51 @@ class WebsiteController
         return response()->json(['data' => $page->fresh()]);
     }
 
+    public function updatePage(Request $request, string $id): JsonResponse
+    {
+        $this->ensureEnabled();
+        $page = WebsitePage::query()->findOrFail($id);
+        $data = $request->validate([
+            'title' => ['sometimes', 'string', 'max:255'],
+            'seo_title' => ['nullable', 'string', 'max:255'],
+            'seo_description' => ['nullable', 'string', 'max:500'],
+            'locale' => ['sometimes', 'string', 'max:16'],
+            'sections' => ['sometimes', 'array', 'min:1'],
+        ]);
+
+        $page->update([
+            ...$data,
+            'version' => $page->version + 1,
+        ]);
+
+        $this->audit->record('website.page.updated', 'website_page', $page->id, null, [
+            'slug' => $page->slug,
+            'version' => $page->version,
+        ]);
+
+        return response()->json(['data' => $page->fresh()]);
+    }
+
+    public function publicShow(Request $request, string $slug): JsonResponse
+    {
+        $query = WebsitePage::query()->withoutGlobalScopes()
+            ->where('slug', $slug)
+            ->where('status', 'published');
+
+        if ($companyId = $request->query('company_id')) {
+            $query->where('company_id', $companyId);
+        }
+
+        $page = $query->orderByDesc('version')->first();
+        if (! $page) {
+            return response()->json([
+                'error' => ['code' => 'PAGE_NOT_FOUND', 'message' => 'Published page not found.'],
+            ], 404);
+        }
+
+        return response()->json(['data' => $page]);
+    }
+
     public function storePost(Request $request): JsonResponse
     {
         $this->ensureEnabled();

@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, Download, Globe, Plus, RotateCcw } from 'lucide-react';
+import { CheckCircle2, Download, Eye, Globe, Pencil, Plus, RotateCcw } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
@@ -14,6 +14,8 @@ interface WebsiteOverview {
     id: string;
     slug: string;
     title: string;
+    seo_title?: string | null;
+    seo_description?: string | null;
     status: string;
     version: number;
     locale: string;
@@ -31,6 +33,13 @@ export function WebsiteBuilderPage() {
   const [heroBody, setHeroBody] = useState('Powered by FunaOS Business Operating System.');
   const [postTitle, setPostTitle] = useState('');
   const [postBody, setPostBody] = useState('');
+  const [editingPage, setEditingPage] = useState<WebsiteOverview['pages'][number] | null>(null);
+  const [editTitle, setEditTitle] = useState('');
+  const [editSeoTitle, setEditSeoTitle] = useState('');
+  const [editSeoDesc, setEditSeoDesc] = useState('');
+  const [editHeroHeading, setEditHeroHeading] = useState('');
+  const [editHeroBody, setEditHeroBody] = useState('');
+  const [previewPage, setPreviewPage] = useState<WebsiteOverview['pages'][number] | null>(null);
 
   const { data: res } = useQuery({
     queryKey: ['website-overview'],
@@ -72,6 +81,31 @@ export function WebsiteBuilderPage() {
       await queryClient.invalidateQueries({ queryKey: ['website-overview'] });
       addToast({ title: 'Page unpublished to draft', variant: 'default' });
     },
+  });
+
+  const updatePageMutation = useMutation({
+    mutationFn: () => {
+      const restSections = (editingPage?.sections || []).slice(1);
+      const updatedSections = [
+        { id: editingPage?.sections?.[0]?.id || 'hero-1', type: 'hero', heading: editHeroHeading, body: editHeroBody },
+        ...restSections,
+      ];
+      return apiRequest(`/website/pages/${editingPage?.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          title: editTitle,
+          seo_title: editSeoTitle || editTitle,
+          seo_description: editSeoDesc || null,
+          sections: updatedSections,
+        }),
+      });
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['website-overview'] });
+      setEditingPage(null);
+      addToast({ title: 'Website page updated', variant: 'success' });
+    },
+    onError: (e: Error) => addToast({ title: 'Update failed', description: e.message, variant: 'error' }),
   });
 
   const createPostMutation = useMutation({
@@ -137,15 +171,34 @@ export function WebsiteBuilderPage() {
                 </div>
               ))}
             </div>
-            {p.status === 'draft' ? (
-              <Button size="sm" onClick={() => publishMutation.mutate(p.id)}>
-                <CheckCircle2 className="h-3.5 w-3.5" /> Publish Page
+            <div className="flex flex-wrap gap-2">
+              {p.status === 'draft' ? (
+                <Button size="sm" onClick={() => publishMutation.mutate(p.id)}>
+                  <CheckCircle2 className="h-3.5 w-3.5" /> Publish Page
+                </Button>
+              ) : (
+                <Button size="sm" variant="outline" onClick={() => unpublishMutation.mutate(p.id)}>
+                  <RotateCcw className="h-3.5 w-3.5" /> Unpublish
+                </Button>
+              )}
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => {
+                  setEditingPage(p);
+                  setEditTitle(p.title);
+                  setEditSeoTitle(p.seo_title || p.title);
+                  setEditSeoDesc(p.seo_description || '');
+                  setEditHeroHeading(p.sections?.[0]?.heading || '');
+                  setEditHeroBody(p.sections?.[0]?.body || '');
+                }}
+              >
+                <Pencil className="h-3.5 w-3.5" /> Edit Sections &amp; SEO
               </Button>
-            ) : (
-              <Button size="sm" variant="outline" onClick={() => unpublishMutation.mutate(p.id)}>
-                <RotateCcw className="h-3.5 w-3.5" /> Unpublish
+              <Button size="sm" variant="ghost" onClick={() => setPreviewPage(p)}>
+                <Eye className="h-3.5 w-3.5" /> Preview
               </Button>
-            )}
+            </div>
           </Card>
         ))}
       </div>
@@ -191,6 +244,60 @@ export function WebsiteBuilderPage() {
               <Button loading={createPageMutation.isPending} onClick={() => createPageMutation.mutate()}>Create Page</Button>
             </div>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!editingPage} onOpenChange={(o) => !o && setEditingPage(null)}>
+        <DialogContent title={`Edit CMS Page — ${editingPage?.title || ''}`}>
+          <div className="space-y-3">
+            <div className="space-y-1">
+              <Label htmlFor="ewb-t">Page Title</Label>
+              <Input id="ewb-t" value={editTitle} onChange={(e) => setEditTitle(e.target.value)} />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="ewb-st">SEO Title</Label>
+              <Input id="ewb-st" value={editSeoTitle} onChange={(e) => setEditSeoTitle(e.target.value)} />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="ewb-sd">SEO Meta Description</Label>
+              <Input id="ewb-sd" value={editSeoDesc} onChange={(e) => setEditSeoDesc(e.target.value)} />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="ewb-hh">Hero Heading</Label>
+              <Input id="ewb-hh" value={editHeroHeading} onChange={(e) => setEditHeroHeading(e.target.value)} />
+            </div>
+            <div className="space-y-1">
+              <Label htmlFor="ewb-hb">Hero Body</Label>
+              <Input id="ewb-hb" value={editHeroBody} onChange={(e) => setEditHeroBody(e.target.value)} />
+            </div>
+            <div className="flex justify-end gap-2 pt-2">
+              <Button variant="outline" onClick={() => setEditingPage(null)}>Cancel</Button>
+              <Button loading={updatePageMutation.isPending} onClick={() => updatePageMutation.mutate()}>Save Page</Button>
+            </div>
+          </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!previewPage} onOpenChange={(o) => !o && setPreviewPage(null)}>
+        <DialogContent title={`Live Preview — /${previewPage?.slug || ''}`} className="max-w-lg">
+          {previewPage && (
+            <div className="space-y-4 text-xs">
+              <div className="rounded-xl bg-gradient-to-br from-indigo-600 to-slate-900 p-6 text-white">
+                <p className="text-[11px] uppercase tracking-wider text-indigo-200">{previewPage.seo_title || previewPage.title}</p>
+                <h3 className="mt-1 text-lg font-bold">{previewPage.sections?.[0]?.heading || previewPage.title}</h3>
+                {previewPage.sections?.[0]?.body && <p className="mt-2 text-indigo-100">{previewPage.sections[0].body}</p>}
+              </div>
+              {previewPage.sections.slice(1).map((s) => (
+                <div key={s.id} className="rounded-lg border border-slate-200 p-3">
+                  <p className="font-semibold text-slate-900">{s.heading}</p>
+                  {s.body && <p className="mt-1 text-slate-600">{s.body}</p>}
+                </div>
+              ))}
+              <p className="font-mono text-[11px] text-slate-500">
+                Public JSON endpoint: /api/v1/website/public/{previewPage.slug} ({previewPage.status})
+              </p>
+            </div>
+          )}
         </DialogContent>
       </Dialog>
     </div>

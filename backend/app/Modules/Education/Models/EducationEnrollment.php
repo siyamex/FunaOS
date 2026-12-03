@@ -21,6 +21,7 @@ class EducationEnrollment extends Model
         'status',
         'attendance_percent',
         'grade_letter',
+        'invoice_id',
     ];
 
     public function course(): BelongsTo

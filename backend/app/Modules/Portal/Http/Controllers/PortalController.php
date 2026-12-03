@@ -10,11 +10,14 @@ use App\Core\Shared\Exceptions\DomainException;
 use App\Core\Tenancy\CompanyContext;
 use App\Modules\Contacts\Models\Contact;
 use App\Modules\Helpdesk\Models\HelpdeskTicket;
+use App\Modules\Inventory\Models\Warehouse;
+use App\Modules\Inventory\Services\InventoryService;
 use App\Modules\Invoicing\Models\Invoice;
 use App\Modules\Purchase\Models\PurchaseOrder;
 use App\Modules\Sales\Models\SalesOrder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class PortalController
@@ -23,6 +26,7 @@ class PortalController
         private readonly CompanyContext $context,
         private readonly ModuleRegistry $modules,
         private readonly AuditLogService $audit,
+        private readonly InventoryService $inventory,
     ) {}
 
     public function summary(Request $request): JsonResponse
@@ -176,6 +180,41 @@ class PortalController
         ]);
 
         return response()->json(['data' => $ticket], 201);
+    }
+
+    public function acceptOrder(Request $request, string $id): JsonResponse
+    {
+        $this->ensureEnabled();
+        $data = $request->validate([
+            'accepted_by' => ['required', 'string', 'max:120'],
+            'acceptance_note' => ['nullable', 'string', 'max:255'],
+        ]);
+
+        $order = SalesOrder::query()->with('lines.product')->findOrFail($id);
+        if (! in_array($order->status, ['draft', 'sent', 'approved'], true)) {
+            throw new DomainException('Only open quotes can be accepted.', 'INVALID_ORDER_STATE', 422);
+        }
+
+        $warehouse = $order->warehouse_id
+            ? Warehouse::query()->findOrFail($order->warehouse_id)
+            : $this->inventory->ensureDefaultWarehouse($this->context->company());
+
+        DB::transaction(function () use ($order, $warehouse, $data, $request) {
+            foreach ($order->lines as $line) {
+                if ($line->product) {
+                    $this->inventory->reserve($line->product, $warehouse, $line->quantity);
+                }
+            }
+            $noteLine = 'Portal acceptance by '.$data['accepted_by'].(! empty($data['acceptance_note']) ? " ({$data['acceptance_note']})" : '');
+            $order->update([
+                'status' => 'confirmed',
+                'approved_by' => $request->user()->id,
+                'confirmed_at' => now(),
+                'notes' => trim(($order->notes ? $order->notes."\n" : '').$noteLine),
+            ]);
+        });
+
+        return response()->json(['data' => $order->fresh()]);
     }
 
     private function ensureEnabled(): void

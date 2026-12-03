@@ -209,14 +209,17 @@ class CrmController
         $data = $request->validate([
             'activity_type' => ['required', 'in:call,meeting,email,note'],
             'summary' => ['required', 'string', 'max:500'],
+            'scheduled_at' => ['nullable', 'date'],
         ]);
 
+        $scheduledAt = $data['scheduled_at'] ?? null;
         $act = CrmActivity::query()->create([
             'lead_id' => $lead->id,
             'user_id' => $request->user()->id,
             'activity_type' => $data['activity_type'],
             'summary' => $data['summary'],
-            'completed_at' => now(),
+            'scheduled_at' => $scheduledAt,
+            'completed_at' => $scheduledAt ? null : now(),
         ]);
 
         return response()->json(['data' => $act], 201);

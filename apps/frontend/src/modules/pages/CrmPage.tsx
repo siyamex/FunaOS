@@ -17,6 +17,14 @@ interface CrmStage {
   is_lost: boolean;
 }
 
+interface CrmActivity {
+  id: string;
+  activity_type: string;
+  summary: string;
+  scheduled_at?: string | null;
+  completed_at?: string | null;
+}
+
 interface CrmLead {
   id: string;
   stage_id: string;
@@ -25,7 +33,9 @@ interface CrmLead {
   probability: number;
   score: number;
   status: string;
+  lost_reason?: string | null;
   contact?: { name: string } | null;
+  activities?: CrmActivity[];
 }
 
 export function CrmPage() {
@@ -34,6 +44,10 @@ export function CrmPage() {
   const [open, setOpen] = useState(false);
   const [title, setTitle] = useState('');
   const [revenue, setRevenue] = useState('5000');
+  const [activeLead, setActiveLead] = useState<CrmLead | null>(null);
+  const [actType, setActType] = useState<'call' | 'meeting' | 'email' | 'note'>('call');
+  const [actSummary, setActSummary] = useState('');
+  const [actScheduledAt, setActScheduledAt] = useState('');
 
   const { data: res } = useQuery({
     queryKey: ['crm-board'],
@@ -77,9 +91,31 @@ export function CrmPage() {
   });
 
   const moveMutation = useMutation({
-    mutationFn: ({ id, stageId }: { id: string; stageId: string }) =>
-      apiRequest(`/crm/leads/${id}/stage`, { method: 'POST', body: JSON.stringify({ stage_id: stageId }) }),
+    mutationFn: ({ id, stageId, lostReason }: { id: string; stageId: string; lostReason?: string }) =>
+      apiRequest(`/crm/leads/${id}/stage`, {
+        method: 'POST',
+        body: JSON.stringify({ stage_id: stageId, ...(lostReason ? { lost_reason: lostReason } : {}) }),
+      }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['crm-board'] }),
+  });
+
+  const addActivityMutation = useMutation({
+    mutationFn: () =>
+      apiRequest(`/crm/leads/${activeLead?.id}/activities`, {
+        method: 'POST',
+        body: JSON.stringify({
+          activity_type: actType,
+          summary: actSummary,
+          ...(actScheduledAt ? { scheduled_at: actScheduledAt } : {}),
+        }),
+      }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['crm-board'] });
+      setActSummary('');
+      setActScheduledAt('');
+      addToast({ title: 'CRM activity logged', variant: 'success' });
+    },
+    onError: (e: Error) => addToast({ title: 'Error', description: e.message, variant: 'error' }),
   });
 
   const convertQuoteMutation = useMutation({
@@ -162,15 +198,23 @@ export function CrmPage() {
                         <option key={s.id} value={s.id}>Move to: {s.name}</option>
                       ))}
                     </select>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      className="w-full"
-                      loading={convertQuoteMutation.isPending}
-                      onClick={() => convertQuoteMutation.mutate(lead.id)}
-                    >
-                      Convert to Quote
-                    </Button>
+                    <div className="grid grid-cols-2 gap-1.5">
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setActiveLead(lead)}
+                      >
+                        Activities ({lead.activities?.length || 0})
+                      </Button>
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        loading={convertQuoteMutation.isPending}
+                        onClick={() => convertQuoteMutation.mutate(lead.id)}
+                      >
+                        Convert to Quote
+                      </Button>
+                    </div>
                   </Card>
                 ))}
               </div>
@@ -195,6 +239,69 @@ export function CrmPage() {
               <Button loading={createMutation.isPending} onClick={() => createMutation.mutate()}>Create</Button>
             </div>
           </div>
+        </DialogContent>
+      </Dialog>
+
+      <Dialog open={!!activeLead} onOpenChange={(o) => !o && setActiveLead(null)}>
+        <DialogContent title={`Activities — ${activeLead?.title || ''}`} className="max-w-lg">
+          {activeLead && (() => {
+            const liveLead = leads.find((l) => l.id === activeLead.id) || activeLead;
+            return (
+              <div className="space-y-3 text-xs">
+                <div className="max-h-48 divide-y divide-slate-100 overflow-y-auto rounded-lg border border-slate-200 px-3">
+                  {(liveLead.activities || []).length === 0 ? (
+                    <p className="py-4 text-center text-slate-400">No activities scheduled or logged yet.</p>
+                  ) : (
+                    (liveLead.activities || []).map((act) => (
+                      <div key={act.id} className="flex items-center justify-between py-2">
+                        <div>
+                          <span className="font-semibold uppercase text-indigo-700">{act.activity_type}</span>
+                          <span className="ml-2 text-slate-800">{act.summary}</span>
+                        </div>
+                        <Badge variant={act.completed_at ? 'success' : 'warning'}>
+                          {act.completed_at ? 'Completed' : `Scheduled ${act.scheduled_at?.slice(0, 10) || ''}`}
+                        </Badge>
+                      </div>
+                    ))
+                  )}
+                </div>
+                <div className="grid grid-cols-2 gap-2">
+                  <select
+                    aria-label="Activity Type"
+                    value={actType}
+                    onChange={(e) => setActType(e.target.value as typeof actType)}
+                    className="h-9 rounded-lg border border-slate-200 bg-white px-2.5 text-sm"
+                  >
+                    <option value="call">Call</option>
+                    <option value="meeting">Meeting</option>
+                    <option value="email">Email</option>
+                    <option value="note">Note</option>
+                  </select>
+                  <Input
+                    aria-label="Schedule Date"
+                    type="date"
+                    value={actScheduledAt}
+                    onChange={(e) => setActScheduledAt(e.target.value)}
+                  />
+                </div>
+                <div className="flex gap-2">
+                  <Input
+                    value={actSummary}
+                    onChange={(e) => setActSummary(e.target.value)}
+                    placeholder="Activity summary or follow-up note..."
+                  />
+                  <Button
+                    size="sm"
+                    disabled={!actSummary.trim()}
+                    loading={addActivityMutation.isPending}
+                    onClick={() => addActivityMutation.mutate()}
+                  >
+                    Log
+                  </Button>
+                </div>
+              </div>
+            );
+          })()}
         </DialogContent>
       </Dialog>
     </div>

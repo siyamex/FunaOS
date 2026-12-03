@@ -18,6 +18,7 @@ class EducationCourse extends Model
         'course_code',
         'title',
         'department_name',
+        'term_code',
         'credits',
         'tuition_fee',
         'instructor_name',

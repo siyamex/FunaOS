@@ -29,6 +29,7 @@ class Contact extends Model
         'currency_code',
         'payment_terms_days',
         'credit_limit',
+        'loyalty_points',
         'tags',
         'notes',
         'addresses',
@@ -40,6 +41,7 @@ class Contact extends Model
             'is_customer' => 'boolean',
             'is_supplier' => 'boolean',
             'payment_terms_days' => 'integer',
+            'loyalty_points' => 'integer',
             'tags' => 'array',
             'addresses' => 'array',
         ];

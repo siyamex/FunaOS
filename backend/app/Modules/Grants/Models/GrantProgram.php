@@ -40,4 +40,9 @@ class GrantProgram extends Model
     {
         return $this->hasMany(GrantDisbursement::class, 'grant_program_id')->orderByDesc('disbursed_date');
     }
+
+    public function budgetLines(): HasMany
+    {
+        return $this->hasMany(GrantBudgetLine::class, 'grant_program_id')->orderBy('category');
+    }
 }

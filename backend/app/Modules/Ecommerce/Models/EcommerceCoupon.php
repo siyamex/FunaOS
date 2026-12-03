@@ -11,10 +11,10 @@ class EcommerceCoupon extends Model
 {
     use BelongsToCompany, BelongsToTenant, HasUuids;
 
-    protected $fillable = ['tenant_id', 'company_id', 'code', 'discount_percent', 'is_active', 'usage_count'];
+    protected $fillable = ['tenant_id', 'company_id', 'code', 'discount_type', 'discount_percent', 'discount_amount', 'is_active', 'expires_at', 'usage_count', 'max_uses'];
 
     protected function casts(): array
     {
-        return ['is_active' => 'boolean', 'usage_count' => 'integer'];
+        return ['is_active' => 'boolean', 'usage_count' => 'integer', 'max_uses' => 'integer', 'expires_at' => 'datetime'];
     }
 }

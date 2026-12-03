@@ -1,7 +1,7 @@
 # FunaOS — Implementation Status
 
-**Current Milestone**: Phases 1–10 + Enterprise Production Hardening Implemented & Verified in Local Test Suite
-**Last Updated**: 2026-12-01
+**Current Milestone**: Phases 1–63 (Enterprise Depth Waves A–D & Production Hardening) Implemented & Verified
+**Last Updated**: 2026-12-03
 
 ## 1. Phase Status Matrix
 
@@ -69,14 +69,18 @@
 | **Recently Visited App Dock, Shortcuts Guide (`?`) & Dashboard 1-Click Actions** | Persisted `recentPaths` tracker (`useAppStore`) powering a Liquid Glass `Recently Visited` dock & `?create=1` quick workflows on `DashboardPage`, plus `Shift+?` / top-bar `Keyboard Shortcuts` modal in `AppShell` | Complete | 5/5 Playwright E2E (1.1m) + 79 Vitest (10.59s) + Vite build (4.26s) |
 | **AI Assistant Drawer Dismissal/Reject & DataTable Row Counter** | Added backdrop-click & `Escape` dismissal, inline `Dismiss` rejection (`POST /ai/actions/{id}/reject`), and CRM/Grants prompt presets to `AiAssistantDrawer.tsx`, plus live filtered/total row counter pill in `DataTable.tsx` | Complete | 5/5 Playwright E2E (1.1m) + 79 Vitest (10.30s) + Vite build (4.08s) |
 | **Production Docker & Nginx Deployment Stack (`docker-compose.prod.yml`)** | Multi-stage Nginx + Vite SPA container (`infrastructure/docker/nginx/Dockerfile.prod` + `infrastructure/nginx/prod.conf` with gzip, immutable `/assets/`, security headers & `/healthz`), hardened PHP 8.4-FPM + OPcache JIT container (`Dockerfile.prod`, `opcache.ini`, `entrypoint.prod.sh`, `/ping` healthcheck), `docker-compose.prod.yml` (`nginx`, `backend`, `worker`, `scheduler`, `postgres`, `redis`, `meilisearch`, `minio`), `.env.production.example`, and updated [DEPLOYMENT_AND_BACKUP.md](DEPLOYMENT_AND_BACKUP.md) | Complete | `docker compose config --quiet` (dev + prod) + CI/test suite |
+| **Phase 60 — Wave A (Core Finance & Supply Chain)** | Contact payment terms/addresses, Price List validity windows, Lot/FEFO reservation fixes + expiry tracking, Fixed Asset disposal & Recurring Journals, opt-in PO partial billing, multi-line builders (`SalesPage`, `PurchasePage`, `InvoicingPage`), Product edit & categories UI, custom Fleet maintenance costs, Work Center & BOM creation modals | Complete | Phase60WaveACoreFinanceSupplyTest + Vitest + Vite build |
+| **Phase 61 — Wave B (Workforce & Operations)** | HR employee edit & ATS stage progression, Payroll allowances & unpaid-leave deductions, Project timesheet double-billing fix & task due dates, Helpdesk agent assignment/CSAT/canned replies, Expense filtering & project links, Document content editor, Collaboration threaded replies | Complete | Phase61WaveBWorkforceOperationsTest + Vitest + Vite build |
+| **Phase 62 — Wave C (Platform, Event Bus & BI)** | Live `DomainEventDispatcher` triggering Workflows (`eq`/`gt`/`lt`/`contains`/compound/`http_webhook`) & SSRF-guarded HMAC `WebhookDelivery` logs, BI `grouped_totals` + Recharts charts + `expenses`/`crm_leads` sources, AppBuilder typed validation + CRUD table UI, DataImport CSV upload/mapping/`employees`+`invoices`/rollback, AI `draft_customer_invoice` + provider ping, SaaS quota guards & plan switching, IAM user & role editors | Complete | Phase62WaveCPlatformAutomationTest + Vitest + Vite build |
+| **Phase 63 — Wave D (Commerce, Portal, Website & Verticals)** | POS split cash+card, loyalty points, refund reversal & barcode search; eCommerce saved carts, fixed/expiring coupons, shipping tracking & reviews UI; CRM activity scheduling timeline; Marketing segment import & campaign scheduling/UTMs; Partner Portal online quote acceptance; Website CMS section/SEO editor & public render route; Healthcare vitals/Rx/billing bridge; Education terms/grades/tuition invoicing; Grants budget lines & GL expense bridge | Complete | Phase63WaveDCommerceVerticalsTest + Vitest + Vite build |
 
 ## 2. Verification Summary (2026-12-03)
 
 - **Deployment Configs**: Both `docker-compose.yml` and `docker-compose.prod.yml` (with `.env.production.example`) validated cleanly via `docker compose config --quiet`.
-- **Backend Migrations & Seeders**: `php artisan migrate:fresh --seed` passed across all 19 migrations cleanly.
-- **Backend Code Style**: `./vendor/bin/pint --test` passed with zero style violations across all backend PHP files.
-- **Backend Tests**: `php artisan test` — **117 passed (1,426 assertions)** in `149.50s` across Unit & Feature suites (SQLite `:memory:`).
-- **Frontend & SDK Verification**: `@funaos/sdk` TypeScript check (`tsc --noEmit`) passed with zero errors; `npm test` (Vitest) — **79 passed** across 3 test files (`SdkClient.test.ts`, `CorePages.test.tsx`, `ModulePages.test.tsx`) covering **100% (41 / 41)** frontend Page components + `@funaos/sdk`; `npm run build` (`tsc -b && vite build`) transformed **2,241 modules** cleanly in `4.08s` with zero warnings; `npx playwright test` passed (**5 passed in 1.1m** covering AI Assistant Drawer, Keyboard Shortcuts modal, Recently Visited dock, Spotlight `Cmd+K` Enter navigation, 1-click Quick Create, all 41 live Chrome routes & end-to-end ERP workflows).
+- **Backend Migrations & Seeders**: All migrations including Wave A–D (`2026_12_03_000001`–`000004`) applied cleanly to live SQLite and verified with `RefreshDatabase` across PHPUnit.
+- **Backend Code Style**: `./vendor/bin/pint` passed with zero style violations across all backend PHP files.
+- **Backend Tests**: `php artisan test` — **124 passed (1,587 assertions)** in `148.02s` across Unit & Feature suites (SQLite `:memory:`).
+- **Frontend & SDK Verification**: `@funaos/sdk` TypeScript check (`tsc --noEmit`) passed with zero errors; `npm test` (Vitest) — **79 passed** across 3 test files (`SdkClient.test.ts`, `CorePages.test.tsx`, `ModulePages.test.tsx`) covering **100% (41 / 41)** frontend Page components + `@funaos/sdk`; `npm run build` (`tsc -b && vite build`) transformed **2,241 modules** cleanly in `4.40s`; `npx playwright test --reporter=list` passed (**5 passed in 1.1m** against live Chrome covering AI Assistant Drawer, Keyboard Shortcuts modal, Recently Visited dock, Spotlight `Cmd+K` Enter navigation, 1-click Quick Create, all 41 live Chrome routes & end-to-end ERP workflows).
 
 ## 3. Remaining Environment & Optional Future Items
 

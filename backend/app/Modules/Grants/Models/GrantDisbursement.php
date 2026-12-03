@@ -21,6 +21,8 @@ class GrantDisbursement extends Model
         'amount',
         'disbursed_date',
         'reference_code',
+        'budget_line_id',
+        'journal_entry_id',
     ];
 
     protected function casts(): array

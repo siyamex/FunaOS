@@ -15,12 +15,14 @@ interface EnrollmentRow {
   status: string;
   attendance_percent: string;
   grade_letter?: string | null;
+  invoice_id?: string | null;
 }
 
 interface CourseRow {
   id: string;
   course_code: string;
   title: string;
+  term_code?: string | null;
   credits: number;
   tuition_fee: string;
   instructor_name: string;
@@ -32,11 +34,13 @@ export function EducationPage() {
   const { addToast } = useAppStore();
   const [courseCode, setCourseCode] = useState('');
   const [title, setTitle] = useState('');
+  const [termCode, setTermCode] = useState('2026-FALL');
   const [instructor, setInstructor] = useState('');
   const [tuition, setTuition] = useState('450');
   const [selectedCourseId, setSelectedCourseId] = useState('');
   const [studentCode, setStudentCode] = useState('');
   const [studentName, setStudentName] = useState('');
+  const [gradeDrafts, setGradeDrafts] = useState<Record<string, { grade: string; attendance: string }>>({});
 
   const { data: res } = useQuery({
     queryKey: ['education-overview'],
@@ -53,6 +57,7 @@ export function EducationPage() {
         body: JSON.stringify({
           course_code: courseCode,
           title,
+          term_code: termCode || undefined,
           credits: 3,
           tuition_fee: Number(tuition),
           instructor_name: instructor,
@@ -85,15 +90,31 @@ export function EducationPage() {
   });
 
   const gradeMutation = useMutation({
-    mutationFn: (id: string) =>
+    mutationFn: ({ id, grade, attendance }: { id: string; grade: string; attendance?: number }) =>
       apiRequest(`/education/enrollments/${id}`, {
         method: 'PATCH',
-        body: JSON.stringify({ status: 'completed', grade_letter: 'A' }),
+        body: JSON.stringify({
+          status: 'completed',
+          grade_letter: grade,
+          ...(attendance !== undefined ? { attendance_percent: attendance } : {}),
+        }),
       }),
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['education-overview'] });
-      addToast({ title: 'Grade submitted', variant: 'success' });
+      addToast({ title: 'Grade & attendance updated', variant: 'success' });
     },
+  });
+
+  const billTuitionMutation = useMutation({
+    mutationFn: (enrollmentId: string) =>
+      apiRequest<{ invoice: { invoice_number: string } }>(`/education/enrollments/${enrollmentId}/invoice`, {
+        method: 'POST',
+      }),
+    onSuccess: async (resp) => {
+      await queryClient.invalidateQueries({ queryKey: ['education-overview'] });
+      addToast({ title: `Tuition invoice ${resp.data.invoice.invoice_number} created`, variant: 'success' });
+    },
+    onError: (e: Error) => addToast({ title: 'Billing failed', description: e.message, variant: 'error' }),
   });
 
   const exportRoster = async (course: CourseRow) => {
@@ -141,9 +162,15 @@ export function EducationPage() {
               <Label>Instructor</Label>
               <Input value={instructor} onChange={(e) => setInstructor(e.target.value)} placeholder="Prof. Yusuf Naseer" required />
             </div>
-            <div>
-              <Label>Tuition Fee</Label>
-              <Input type="number" value={tuition} onChange={(e) => setTuition(e.target.value)} required />
+            <div className="grid grid-cols-2 gap-2">
+              <div>
+                <Label>Tuition Fee</Label>
+                <Input type="number" value={tuition} onChange={(e) => setTuition(e.target.value)} required />
+              </div>
+              <div>
+                <Label>Term Code</Label>
+                <Input value={termCode} onChange={(e) => setTermCode(e.target.value)} placeholder="2026-FALL" />
+              </div>
             </div>
             <Button type="submit" className="w-full" disabled={createCourseMutation.isPending}>
               Publish Course
@@ -189,7 +216,7 @@ export function EducationPage() {
                   <span className="font-mono text-xs font-semibold text-indigo-600">{course.course_code}</span>
                   <h2 className="text-base font-semibold text-slate-900">{course.title}</h2>
                   <p className="text-xs text-slate-500">
-                    Instructor: {course.instructor_name} · {course.credits} credits · Tuition: {Number(course.tuition_fee).toFixed(2)}
+                    Instructor: {course.instructor_name} · {course.credits} credits{course.term_code ? ` · ${course.term_code}` : ''} · Tuition: {Number(course.tuition_fee).toFixed(2)}
                   </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
@@ -200,24 +227,55 @@ export function EducationPage() {
                 </div>
               </div>
               <div className="divide-y divide-slate-100 text-xs">
-                {course.enrollments.map((enr) => (
-                  <div key={enr.id} className="flex items-center justify-between py-2">
-                    <div>
-                      <span className="font-semibold text-slate-900">{enr.student_name}</span>{' '}
-                      <span className="font-mono text-slate-500">({enr.student_id_code})</span>
+                {course.enrollments.map((enr) => {
+                  const draft = gradeDrafts[enr.id] || { grade: enr.grade_letter || 'A', attendance: String(Number(enr.attendance_percent ?? 100)) };
+                  return (
+                    <div key={enr.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                      <div>
+                        <span className="font-semibold text-slate-900">{enr.student_name}</span>{' '}
+                        <span className="font-mono text-slate-500">({enr.student_id_code}) · {Number(enr.attendance_percent ?? 100)}% att</span>
+                      </div>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <Badge variant={enr.status === 'completed' ? 'success' : 'neutral'}>
+                          {enr.grade_letter ? `Grade ${enr.grade_letter}` : enr.status}
+                        </Badge>
+                        {!enr.grade_letter && (
+                          <>
+                            <select
+                              aria-label={`Grade for ${enr.student_id_code}`}
+                              value={draft.grade}
+                              onChange={(e) => setGradeDrafts({ ...gradeDrafts, [enr.id]: { ...draft, grade: e.target.value } })}
+                              className="h-7 rounded border border-slate-200 bg-white px-1.5 text-xs"
+                            >
+                              {['A+', 'A', 'B', 'C', 'D', 'F'].map((g) => (
+                                <option key={g} value={g}>{g}</option>
+                              ))}
+                            </select>
+                            <Input
+                              aria-label={`Attendance % for ${enr.student_id_code}`}
+                              className="h-7 w-16 text-xs"
+                              type="number"
+                              min="0"
+                              max="100"
+                              value={draft.attendance}
+                              onChange={(e) => setGradeDrafts({ ...gradeDrafts, [enr.id]: { ...draft, attendance: e.target.value } })}
+                            />
+                            <Button size="sm" variant="outline" onClick={() => gradeMutation.mutate({ id: enr.id, grade: draft.grade, attendance: Number(draft.attendance) })}>
+                              Save Grade
+                            </Button>
+                          </>
+                        )}
+                        {enr.invoice_id ? (
+                          <Badge variant="success">Tuition Invoiced</Badge>
+                        ) : (
+                          <Button size="sm" variant="secondary" loading={billTuitionMutation.isPending} onClick={() => billTuitionMutation.mutate(enr.id)}>
+                            Invoice Tuition
+                          </Button>
+                        )}
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <Badge variant={enr.status === 'completed' ? 'success' : 'neutral'}>
-                        {enr.grade_letter ? `Grade ${enr.grade_letter}` : enr.status}
-                      </Badge>
-                      {!enr.grade_letter && (
-                        <Button size="sm" variant="outline" onClick={() => gradeMutation.mutate(enr.id)}>
-                          Assign A
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             </Card>
           ))}

@@ -48,6 +48,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::prefix('v1')->group(function () {
     Route::get('/health', [BootstrapController::class, 'publicHealth']);
+    Route::get('/website/public/{slug}', [WebsiteController::class, 'publicShow']);
 
     Route::prefix('auth')->group(function () {
         Route::post('/login', [AuthController::class, 'login'])->middleware('throttle:15,1');
@@ -307,6 +308,7 @@ Route::prefix('v1')->group(function () {
             Route::post('/shifts/{id}/close', [PosController::class, 'closeShift'])->middleware('permission:pos.register.operate');
             Route::get('/shifts/{id}/export', [PosController::class, 'exportShiftCsv'])->middleware('permission:pos.register.view');
             Route::post('/checkout', [PosController::class, 'checkout'])->middleware('permission:pos.register.operate');
+            Route::post('/orders/{id}/refund', [PosController::class, 'refundOrder'])->middleware('permission:pos.register.operate');
         });
 
         Route::prefix('manufacturing')->group(function () {
@@ -388,6 +390,7 @@ Route::prefix('v1')->group(function () {
             Route::get('/overview', [WebsiteController::class, 'overview'])->middleware('permission:website.pages.view');
             Route::get('/export', [WebsiteController::class, 'exportCsv'])->middleware('permission:website.pages.view');
             Route::post('/pages', [WebsiteController::class, 'storePage'])->middleware('permission:website.pages.manage');
+            Route::patch('/pages/{id}', [WebsiteController::class, 'updatePage'])->middleware('permission:website.pages.manage');
             Route::post('/pages/{id}/publish', [WebsiteController::class, 'publishPage'])->middleware('permission:website.pages.manage');
             Route::post('/pages/{id}/unpublish', [WebsiteController::class, 'unpublishPage'])->middleware('permission:website.pages.manage');
             Route::post('/posts', [WebsiteController::class, 'storePost'])->middleware('permission:website.pages.manage');
@@ -397,6 +400,7 @@ Route::prefix('v1')->group(function () {
             Route::get('/overview', [EcommerceController::class, 'overview'])->middleware('permission:ecommerce.store.view');
             Route::get('/orders/export', [EcommerceController::class, 'exportOrdersCsv'])->middleware('permission:ecommerce.store.view');
             Route::patch('/orders/{id}/status', [EcommerceController::class, 'updateOrderStatus'])->middleware('permission:ecommerce.store.manage');
+            Route::post('/cart', [EcommerceController::class, 'saveCart'])->middleware('permission:ecommerce.store.view');
             Route::post('/coupons', [EcommerceController::class, 'storeCoupon'])->middleware('permission:ecommerce.store.manage');
             Route::post('/coupons/{id}/toggle', [EcommerceController::class, 'toggleCoupon'])->middleware('permission:ecommerce.store.manage');
             Route::post('/checkout', [EcommerceController::class, 'checkout'])->middleware('permission:ecommerce.store.manage');
@@ -434,6 +438,7 @@ Route::prefix('v1')->group(function () {
             Route::post('/lists', [MarketingController::class, 'storeList'])->middleware('permission:marketing.campaigns.manage');
             Route::get('/lists/{listId}/export', [MarketingController::class, 'exportListCsv'])->middleware('permission:marketing.campaigns.view');
             Route::post('/lists/{listId}/subscribers', [MarketingController::class, 'addSubscriber'])->middleware('permission:marketing.campaigns.manage');
+            Route::post('/lists/{listId}/import-contacts', [MarketingController::class, 'importContacts'])->middleware('permission:marketing.campaigns.manage');
             Route::post('/subscribers/{subscriberId}/unsubscribe', [MarketingController::class, 'unsubscribe'])->middleware('permission:marketing.campaigns.manage');
             Route::post('/campaigns', [MarketingController::class, 'storeAndSendCampaign'])->middleware('permission:marketing.campaigns.manage');
         });
@@ -458,6 +463,7 @@ Route::prefix('v1')->group(function () {
             Route::get('/summary', [PortalController::class, 'summary'])->middleware('permission:portal.records.view');
             Route::get('/export', [PortalController::class, 'exportStatementCsv'])->middleware('permission:portal.records.view');
             Route::post('/tickets', [PortalController::class, 'submitTicket'])->middleware('permission:portal.records.view');
+            Route::post('/orders/{id}/accept', [PortalController::class, 'acceptOrder'])->middleware('permission:portal.records.view');
         });
 
         // Industry Verticals: Healthcare EMR, Education LMS & NGO Grants
@@ -467,6 +473,7 @@ Route::prefix('v1')->group(function () {
             Route::post('/patients', [HealthcareController::class, 'storePatient'])->middleware('permission:healthcare.records.manage');
             Route::post('/encounters', [HealthcareController::class, 'storeEncounter'])->middleware('permission:healthcare.records.manage');
             Route::patch('/encounters/{id}', [HealthcareController::class, 'updateEncounter'])->middleware('permission:healthcare.records.manage');
+            Route::post('/encounters/{id}/bill', [HealthcareController::class, 'billEncounter'])->middleware('permission:healthcare.records.manage');
         });
 
         Route::prefix('education')->group(function () {
@@ -475,12 +482,14 @@ Route::prefix('v1')->group(function () {
             Route::get('/courses/{courseId}/roster/export', [EducationController::class, 'exportRosterCsv'])->middleware('permission:education.courses.view');
             Route::post('/courses/{courseId}/enrollments', [EducationController::class, 'enrollStudent'])->middleware('permission:education.courses.manage');
             Route::patch('/enrollments/{enrollmentId}', [EducationController::class, 'updateEnrollment'])->middleware('permission:education.courses.manage');
+            Route::post('/enrollments/{enrollmentId}/invoice', [EducationController::class, 'billEnrollment'])->middleware('permission:education.courses.manage');
         });
 
         Route::prefix('grants')->group(function () {
             Route::get('/overview', [GrantsController::class, 'overview'])->middleware('permission:grants.funds.view');
             Route::get('/export', [GrantsController::class, 'exportCsv'])->middleware('permission:grants.funds.view');
             Route::post('/programs', [GrantsController::class, 'storeProgram'])->middleware('permission:grants.funds.manage');
+            Route::post('/programs/{programId}/budget-lines', [GrantsController::class, 'storeBudgetLine'])->middleware('permission:grants.funds.manage');
             Route::patch('/programs/{programId}/status', [GrantsController::class, 'updateStatus'])->middleware('permission:grants.funds.manage');
             Route::post('/programs/{programId}/disbursements', [GrantsController::class, 'storeDisbursement'])->middleware('permission:grants.funds.manage');
         });

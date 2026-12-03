@@ -23,10 +23,10 @@
 </p>
 
 <p align="center">
-  <img src="https://img.shields.io/badge/Backend_Tests-117_Passed_(1426_Assertions)-10B981?style=for-the-badge&logo=phpunit&logoColor=white" alt="Backend Tests" />
+  <img src="https://img.shields.io/badge/Backend_Tests-124_Passed_(1587_Assertions)-10B981?style=for-the-badge&logo=phpunit&logoColor=white" alt="Backend Tests" />
   <img src="https://img.shields.io/badge/Frontend_Tests-79_Passed_(100%25_Pages_%2B_SDK)-6E9F18?style=for-the-badge&logo=vitest&logoColor=white" alt="Frontend Tests" />
   <img src="https://img.shields.io/badge/Playwright_E2E-Verified_Live-2EAD33?style=for-the-badge&logo=playwright&logoColor=white" alt="Playwright E2E" />
-  <img src="https://img.shields.io/badge/Vite_Build-2239_Modules_OK-646CFF?style=for-the-badge&logo=vite&logoColor=white" alt="Vite Build" />
+  <img src="https://img.shields.io/badge/Vite_Build-2241_Modules_OK-646CFF?style=for-the-badge&logo=vite&logoColor=white" alt="Vite Build" />
   <img src="https://img.shields.io/badge/ERP_Modules-36+_Enabled-8B5CF6?style=for-the-badge" alt="36+ ERP Modules" />
   <img src="https://img.shields.io/badge/UI-Apple_Liquid_Glass-0EA5E9?style=for-the-badge&logo=apple&logoColor=white" alt="Apple Liquid Glass UI" />
   <img src="https://img.shields.io/badge/License-MIT-slate?style=for-the-badge" alt="MIT License" />
@@ -255,9 +255,9 @@ Automated CI runs via [`.github/workflows/ci.yml`](.github/workflows/ci.yml) aga
 
 | Suite | Command | Latest Verified Status |
 | :--- | :--- | :--- |
-| **Backend Unit & Feature (`backend/`)** | `php artisan test` | **117 passed (1,426 assertions)** in `94.56s` (`pint --test` clean) |
+| **Backend Unit & Feature (`backend/`)** | `php artisan test` | **124 passed (1,587 assertions)** in `148.02s` (`pint` clean) |
 | **Frontend & SDK Vitest (`apps/frontend/`)** | `npm test` | **79 passed** across 3 files (**100% of 41 pages + `@funaos/sdk`**) |
-| **TypeScript & Production Bundle (`apps/frontend/`)** | `npm run build` | `tsc -b && vite build` — **2,239 modules** cleanly in `4.01s` |
+| **TypeScript & Production Bundle (`apps/frontend/`)** | `npm run build` | `tsc -b && vite build` — **2,241 modules** cleanly in `4.40s` |
 | **Playwright E2E (`apps/frontend/e2e/`)** | `npx playwright test` | **5 passed (1.1m)** live workflows including AI Drawer, Keyboard Shortcuts, Recents dock, Spotlight `Cmd+K` Enter jump, 1-click Quick Create, RTL switch, Order-to-Cash & all 41 Chrome routes |
 
 ---
@@ -274,7 +274,7 @@ Automated CI runs via [`.github/workflows/ci.yml`](.github/workflows/ci.yml) aga
 | [API Specification](docs/API_SPECIFICATION.md) | Full v1 endpoints, filters, exports & domain error codes |
 | [Security & Threat Model](docs/SECURITY.md) | Auth, MFA, WebAuthn, formula CSV sanitization & audit chains |
 | [Testing Strategy](docs/TESTING_STRATEGY.md) | PHPUnit, Vitest & Playwright verification matrix |
-| [Implementation Status](docs/IMPLEMENTATION_STATUS.md) | Phase 1–59 delivery & verification log |
+| [Implementation Status](docs/IMPLEMENTATION_STATUS.md) | Phase 1–63 (Waves A–D) delivery & verification log |
 | [Deployment & Backup](docs/DEPLOYMENT_AND_BACKUP.md) | Container deployment & backup/restore scripts |
 | [Developer SDK](docs/DEVELOPER_SDK.md) | Authoring modular extensions with `@funaos/sdk` |
 | [User Guide](docs/USER_GUIDE.md) | Operator workflows across FunaOS workspaces |
