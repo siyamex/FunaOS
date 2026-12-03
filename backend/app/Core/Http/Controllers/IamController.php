@@ -9,6 +9,7 @@ use App\Core\IAM\Models\UserPermissionOverride;
 use App\Core\IAM\Models\UserRoleAssignment;
 use App\Core\IAM\Services\PasswordPolicyService;
 use App\Core\IAM\Services\PermissionEvaluator;
+use App\Core\Shared\CsvExport;
 use App\Core\Tenancy\CompanyContext;
 use App\Core\Tenancy\Models\Company;
 use App\Models\User;
@@ -16,6 +17,7 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class IamController
 {
@@ -69,6 +71,58 @@ class IamController
             });
 
         return response()->json(['data' => $users]);
+    }
+
+    public function exportUsersCsv(Request $request): StreamedResponse
+    {
+        $tenantId = $this->context->tenantId();
+        $q = trim((string) $request->query('q', ''));
+
+        $users = User::query()
+            ->where('tenant_id', $tenantId)
+            ->when($q !== '', function ($query) use ($q) {
+                $like = '%' . $q . '%';
+                $query->where(fn ($sub) => $sub->where('name', 'like', $like)->orWhere('email', 'like', $like));
+            })
+            ->with(['companies:id,name,code'])
+            ->orderBy('name')
+            ->get();
+
+        $rows = $users->map(function (User $u) {
+            $roles = UserRoleAssignment::query()
+                ->with('role:id,name')
+                ->where('user_id', $u->id)
+                ->get()
+                ->pluck('role.name')
+                ->filter()
+                ->unique()
+                ->implode(', ');
+
+            return [
+                $u->name,
+                $u->email,
+                $u->status,
+                $u->mfa_enabled ? 'Yes' : 'No',
+                $u->companies->pluck('code')->implode(', '),
+                $roles,
+                $u->last_login_at?->toIso8601String() ?? '',
+            ];
+        })->all();
+
+        $this->audit->record(
+            event: 'iam.users.exported',
+            auditableType: 'user',
+            auditableId: $tenantId,
+            newValues: ['row_count' => count($rows)],
+            actor: $request->user(),
+            request: $request,
+        );
+
+        return CsvExport::streamDownload(
+            'iam-users-access-matrix-' . now()->format('Y-m-d') . '.csv',
+            ['Name', 'Email', 'Status', 'MFA Enabled', 'Companies', 'Assigned Roles', 'Last Login At'],
+            $rows,
+        );
     }
 
     public function createUser(Request $request): JsonResponse

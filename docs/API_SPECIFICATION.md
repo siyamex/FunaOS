@@ -171,3 +171,9 @@
 - **Documents Knowledge Index CSV Export & Webhook Signing Secret Rotation / CSV Export**:
   - `GET /documents/export` (supports `?folder=`, `?status=`, `?q=` filters and streams formula-sanitized Knowledge Index CSV + `documents.exported` & `documents.downloaded` audit logs).
   - `POST /webhooks/{id}/rotate-secret` (rotates encrypted signing secret returning the new `signing_secret` once + `webhooks.endpoint.secret_rotated` audit log) & `GET /webhooks/export` (streams formula-sanitized Outbound Webhooks CSV + `webhooks.exported` audit log).
+- **Team Collaboration Transcript CSV Export & Partner Portal Statement CSV Export**:
+  - `GET /collaboration/channels/{channelId}/export` (streams formula-sanitized channel transcript CSV + `collaboration.channel.created`/`message.posted`/`channel.exported` audit logs).
+  - `GET /portal/export` (accepts `?contact_id=` and streams unified formula-sanitized Partner Invoices, Orders & Tickets Statement CSV + `portal.statement.exported` audit log).
+- **AI Action Rejection / Logs CSV Export & IAM User Access Matrix CSV Export**:
+  - `POST /ai/actions/{id}/reject` (transitions pending approval previews to `rejected` with `INVALID_AI_ACTION_STATE` guard + `ai.action.rejected` audit log) & `GET /ai/logs/export` (supports `?status=` / `?risk_tier=` filters and streams formula-sanitized AI action audit CSV + `ai.logs.exported` audit log).
+  - `GET /iam/users/export` (supports `?q=` search filter and streams formula-sanitized Tenant Identity, MFA, Company & Role Matrix CSV + `iam.users.exported` audit log).

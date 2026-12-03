@@ -5,9 +5,11 @@ import { MemoryRouter, Outlet, Route, Routes } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { AuditLogsPage } from '@/core/pages/AuditLogsPage';
 import { DashboardPage } from '@/core/pages/DashboardPage';
+import { IamUsersPage } from '@/core/pages/IamUsersPage';
 import { WebhooksPage } from '@/core/pages/WebhooksPage';
 import { RecordCommentsPanel } from '@/modules/components/RecordCommentsPanel';
 import { AccountingPage } from '@/modules/pages/AccountingPage';
+import { AiPage } from '@/modules/pages/AiPage';
 import { AppBuilderPage } from '@/modules/pages/AppBuilderPage';
 import { AssetsPage } from '@/modules/pages/AssetsPage';
 import { CollaborationPage } from '@/modules/pages/CollaborationPage';
@@ -2736,6 +2738,173 @@ describe('Phase 10 Frontend Modules & Financial Extensions', () => {
     await waitFor(() => {
       expect(fetchMock).toHaveBeenCalledWith('/api/v1/webhooks/wh-44/rotate-secret', expect.objectContaining({ method: 'POST' }));
       expect(fetchMock).toHaveBeenCalledWith('/api/v1/webhooks/export', expect.anything());
+    });
+  });
+
+  it('CollaborationPage exports channel transcript CSV', async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal('URL', {
+      ...URL,
+      createObjectURL: vi.fn(() => 'blob:collab-csv'),
+      revokeObjectURL: vi.fn(),
+    });
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.endsWith('/collaboration/channels/ch-45/export')) {
+        return new Response('Message ID,Channel,Message\nm1,#general,Hello team', {
+          status: 200,
+          headers: { 'Content-Type': 'text/csv' },
+        });
+      }
+      if (url.endsWith('/collaboration/channels')) {
+        return jsonResponse([
+          {
+            id: 'ch-45',
+            name: 'general',
+            description: 'Main channel',
+            messages: [{ id: 'm1', body: 'Hello team', created_at: '2026-12-03T08:00:00Z', author: { id: 'u1', name: 'Admin', email: 'admin@funaos.local' } }],
+          },
+        ]);
+      }
+      return jsonResponse([]);
+    });
+
+    renderWithQuery(<CollaborationPage />);
+    await user.click(await screen.findByRole('button', { name: /Export Channel CSV/i }));
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith('/api/v1/collaboration/channels/ch-45/export', expect.anything());
+    });
+  });
+
+  it('PortalPage exports partner statement CSV', async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal('URL', {
+      ...URL,
+      createObjectURL: vi.fn(() => 'blob:portal-csv'),
+      revokeObjectURL: vi.fn(),
+    });
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('/portal/export')) {
+        return new Response('Partner,Category,Reference #\nAcme,SALES ORDER,SO-1', {
+          status: 200,
+          headers: { 'Content-Type': 'text/csv' },
+        });
+      }
+      if (url.includes('/portal/summary')) {
+        return jsonResponse({
+          partners: [{ id: 'ct-45', name: 'Acme Partner', is_customer: true, is_supplier: false }],
+          selected_contact_id: 'ct-45',
+          balance_summary: { open_receivable: '250.00', open_payable: '0.00' },
+          sales_orders: [],
+          purchase_orders: [],
+          invoices: [],
+          tickets: [],
+        });
+      }
+      return jsonResponse({});
+    });
+
+    renderWithQuery(<PortalPage />);
+    await user.click(await screen.findByRole('button', { name: /Export Statement CSV/i }));
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith('/api/v1/portal/export?contact_id=ct-45', expect.anything());
+    });
+  });
+
+  it('AiPage filters logs, rejects pending AI action, and exports AI logs CSV', async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal('URL', {
+      ...URL,
+      createObjectURL: vi.fn(() => 'blob:ai-csv'),
+      revokeObjectURL: vi.fn(),
+    });
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.includes('/ai/logs/export')) {
+        return new Response('Log ID,Tool Name,Status\nai1,create_project_task,rejected', {
+          status: 200,
+          headers: { 'Content-Type': 'text/csv' },
+        });
+      }
+      if (url.endsWith('/ai/actions/ai-46/reject') && init?.method === 'POST') {
+        return jsonResponse({ id: 'ai-46', status: 'rejected' });
+      }
+      if (url.includes('/ai/overview')) {
+        return jsonResponse({
+          providers: [],
+          tools: {},
+          logs: [
+            {
+              id: 'ai-46',
+              prompt: 'Create task Security Check',
+              tool_name: 'create_project_task',
+              risk_tier: 'low_risk',
+              status: 'preview_pending_approval',
+            },
+          ],
+        });
+      }
+      return jsonResponse({});
+    });
+
+    renderWithQuery(<AiPage />);
+    await user.click(await screen.findByRole('button', { name: /Reject/i }));
+    await user.selectOptions(screen.getByLabelText(/Filter AI log status/i), 'rejected');
+    await user.click(screen.getByRole('button', { name: /Export AI Logs CSV/i }));
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith('/api/v1/ai/actions/ai-46/reject', expect.objectContaining({ method: 'POST' }));
+      expect(fetchMock).toHaveBeenCalledWith('/api/v1/ai/overview?status=rejected', expect.anything());
+      expect(fetchMock).toHaveBeenCalledWith('/api/v1/ai/logs/export?status=rejected', expect.anything());
+    });
+  });
+
+  it('IamUsersPage exports IAM user access matrix CSV', async () => {
+    const user = userEvent.setup();
+    vi.stubGlobal('URL', {
+      ...URL,
+      createObjectURL: vi.fn(() => 'blob:iam-csv'),
+      revokeObjectURL: vi.fn(),
+    });
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const url = typeof input === 'string' ? input : input.toString();
+      if (url.endsWith('/iam/users/export')) {
+        return new Response('Name,Email,Status\nAdmin,admin@funaos.local,active', {
+          status: 200,
+          headers: { 'Content-Type': 'text/csv' },
+        });
+      }
+      if (url.endsWith('/iam/users')) {
+        return jsonResponse([]);
+      }
+      return jsonResponse([]);
+    });
+
+    renderWithQuery(
+      <Routes>
+        <Route
+          element={
+            <Outlet
+              context={{
+                bootstrap: {
+                  active_company: { id: 'comp-1', name: 'Acme HQ', code: 'ACME' },
+                  companies: [{ id: 'comp-1', name: 'Acme HQ', code: 'ACME' }],
+                },
+              }}
+            />
+          }
+        >
+          <Route path="*" element={<IamUsersPage />} />
+        </Route>
+      </Routes>,
+    );
+    await user.click(await screen.findByRole('button', { name: /Export Users CSV/i }));
+
+    await waitFor(() => {
+      expect(fetchMock).toHaveBeenCalledWith('/api/v1/iam/users/export', expect.anything());
     });
   });
 });

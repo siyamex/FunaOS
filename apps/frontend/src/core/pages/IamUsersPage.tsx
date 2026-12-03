@@ -1,14 +1,14 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { ColumnDef } from '@tanstack/react-table';
-import { Plus, Shield, SlidersHorizontal } from 'lucide-react';
+import { Download, Plus, Shield, SlidersHorizontal } from 'lucide-react';
 import { useOutletContext } from 'react-router-dom';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { DataTable } from '@/components/ui/DataTable';
 import { Dialog, DialogContent } from '@/components/ui/Dialog';
 import { Input, Label } from '@/components/ui/Input';
-import { apiRequest } from '@/lib/api';
+import { apiDownload, apiRequest } from '@/lib/api';
 import { useAppStore } from '@/store/useAppStore';
 import type { BootstrapData } from '@/types/core';
 
@@ -223,9 +223,24 @@ export function IamUsersPage() {
             Manage tenant identities, company memberships, role assignments, and per-user permission overrides.
           </p>
         </div>
-        <Button onClick={() => setCreateOpen(true)}>
-          <Plus className="h-4 w-4" /> Add User
-        </Button>
+        <div className="flex flex-wrap gap-2">
+          <Button
+            variant="outline"
+            onClick={async () => {
+              try {
+                await apiDownload('/iam/users/export', 'iam-users-access-matrix.csv');
+                addToast({ title: 'IAM access matrix CSV downloaded', variant: 'success' });
+              } catch (e) {
+                addToast({ title: 'Export failed', description: (e as Error).message, variant: 'error' });
+              }
+            }}
+          >
+            <Download className="h-4 w-4" /> Export Users CSV
+          </Button>
+          <Button onClick={() => setCreateOpen(true)}>
+            <Plus className="h-4 w-4" /> Add User
+          </Button>
+        </div>
       </div>
 
       <DataTable data={usersRes?.data || []} columns={columns} searchPlaceholder="Search users by name or email..." />

@@ -54,12 +54,14 @@
 | **Manufacturing Cancel / CSV & Enterprise Asset Register CSV** | Planned/in-progress Manufacturing Order cancellation with `INVALID_MO_STATE` guard & formula-sanitized MO CSV export (`ManufacturingController::cancelOrder`/`exportOrdersCsv` + `ManufacturingPage`) plus Enterprise Asset condition filtering, `ASSET_RETIRED` guard & CSV export (`AssetsController::exportCsv` + `AssetsPage`) | Complete | Phase42ManufacturingAndAssetsTest + Vitest + Vite build |
 | **Invoicing Draft Cancel / CSV & Contacts Directory CSV** | Draft invoice/bill cancellation with `INVALID_INVOICE_STATE` guard (`InvoicingController::cancel`), status/type filtered ledger & CSV export (`InvoicingController::exportCsv` + `InvoicingPage`), and role-filtered Partner Directory CSV export (`ContactsController::exportCsv` + `ContactsPage`) | Complete | Phase43InvoicingAndContactsTest + Vitest + Vite build |
 | **Documents Index CSV & Webhook Secret Rotation / CSV** | Filter-aware Documents Knowledge Index CSV export & download audit trail (`DocumentsController::exportCsv` + `DocumentsPage`) and Outbound Webhook signing secret rotation returning `signing_secret` once + Webhooks CSV export (`WebhookController::rotateSecret`/`exportCsv` + `WebhooksPage`) | Complete | Phase44DocumentsAndWebhooksTest + Vitest + Vite build |
+| **Collaboration Channel CSV & Partner Portal Statement CSV** | Formula-sanitized Team Channel transcript CSV export & collaboration audit events (`CollaborationController::exportChannelCsv` + `CollaborationPage`) and Partner Portal unified Invoices/Orders/Tickets statement CSV export (`PortalController::exportStatementCsv` + `PortalPage`) | Complete | Phase45CollaborationAndPortalTest + Vitest + Vite build |
+| **AI Action Rejection / CSV Export & IAM Access Matrix CSV** | Pending AI action rejection with `INVALID_AI_ACTION_STATE` guard & filtered logs CSV export (`AiController::reject`/`exportLogsCsv` + `AiPage`) and Tenant IAM Users/Companies/Roles/MFA access matrix CSV export (`IamController::exportUsersCsv` + `IamUsersPage`) | Complete | Phase46AiAndIamExportsTest + Vitest + Vite build |
 
-## 2. Verification Summary (2026-12-02)
+## 2. Verification Summary (2026-12-03)
 
 - **Backend Migrations & Seeders**: `php artisan migrate:fresh --seed` passed across all 19 migrations cleanly.
-- **Backend Tests**: `php artisan test` — **108 passed (1,300 assertions)** in `127.06s` across Unit & Feature suites (SQLite `:memory:`).
-- **Frontend & SDK Verification**: `npm test` (Vitest) — **66 passed** across 2 test files; `npm run build` (`tsc -b && vite build`) transformed **2,239 modules** cleanly in `4.23s` with zero warnings.
+- **Backend Tests**: `php artisan test` — **112 passed (1,351 assertions)** in `115.87s` across Unit & Feature suites (SQLite `:memory:`).
+- **Frontend & SDK Verification**: `npm test` (Vitest) — **70 passed** across 2 test files; `npm run build` (`tsc -b && vite build`) transformed **2,239 modules** cleanly in `5.77s` with zero warnings.
 
 ## 3. Remaining Environment & Optional Future Items
 

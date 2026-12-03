@@ -95,6 +95,7 @@ Route::prefix('v1')->group(function () {
         // IAM & Permission Simulator
         Route::prefix('iam')->group(function () {
             Route::get('/users', [IamController::class, 'users'])->middleware('permission:core.users.view');
+            Route::get('/users/export', [IamController::class, 'exportUsersCsv'])->middleware('permission:core.users.view');
             Route::post('/users', [IamController::class, 'createUser'])->middleware('permission:core.users.create');
             Route::patch('/users/{id}', [IamController::class, 'updateUser'])->middleware('permission:core.users.update');
             Route::post('/users/{id}/roles', [IamController::class, 'assignRole'])->middleware('permission:core.iam.manage');
@@ -318,9 +319,11 @@ Route::prefix('v1')->group(function () {
         // Phase 6: AI Assistant, Workflows, No-Code App Builder, BI Reports
         Route::prefix('ai')->group(function () {
             Route::get('/overview', [AiController::class, 'overview'])->middleware('permission:ai.assistant.use');
+            Route::get('/logs/export', [AiController::class, 'exportLogsCsv'])->middleware('permission:ai.assistant.use');
             Route::post('/providers', [AiController::class, 'saveProvider'])->middleware('permission:ai.assistant.approve');
             Route::post('/prompt', [AiController::class, 'prompt'])->middleware('permission:ai.assistant.use');
             Route::post('/actions/{id}/approve', [AiController::class, 'approve'])->middleware('permission:ai.assistant.approve');
+            Route::post('/actions/{id}/reject', [AiController::class, 'reject'])->middleware('permission:ai.assistant.approve');
             Route::post('/draft-workflow', [AiController::class, 'draftWorkflow'])->middleware('permission:ai.assistant.use');
         });
 
@@ -423,6 +426,7 @@ Route::prefix('v1')->group(function () {
 
         Route::prefix('collaboration')->group(function () {
             Route::get('/channels', [CollaborationController::class, 'channels'])->middleware('permission:collaboration.channels.view');
+            Route::get('/channels/{channelId}/export', [CollaborationController::class, 'exportChannelCsv'])->middleware('permission:collaboration.channels.view');
             Route::post('/channels', [CollaborationController::class, 'storeChannel'])->middleware('permission:collaboration.channels.post');
             Route::post('/channels/{channelId}/messages', [CollaborationController::class, 'postChannelMessage'])->middleware('permission:collaboration.channels.post');
             Route::get('/comments', [CollaborationController::class, 'recordComments'])->middleware('permission:collaboration.channels.view');
@@ -431,6 +435,7 @@ Route::prefix('v1')->group(function () {
 
         Route::prefix('portal')->group(function () {
             Route::get('/summary', [PortalController::class, 'summary'])->middleware('permission:portal.records.view');
+            Route::get('/export', [PortalController::class, 'exportStatementCsv'])->middleware('permission:portal.records.view');
             Route::post('/tickets', [PortalController::class, 'submitTicket'])->middleware('permission:portal.records.view');
         });
 

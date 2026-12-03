@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ExternalLink, FileText, LifeBuoy, ShoppingBag, Truck } from 'lucide-react';
+import { Download, ExternalLink, FileText, LifeBuoy, ShoppingBag, Truck } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
-import { apiRequest } from '@/lib/api';
+import { apiDownload, apiRequest } from '@/lib/api';
 import { useAppStore } from '@/store/useAppStore';
 
 interface PortalPayload {
@@ -54,6 +54,16 @@ export function PortalPage() {
     onError: (e: Error) => addToast({ title: 'Ticket failed', description: e.message, variant: 'error' }),
   });
 
+  const exportStatementCsv = async () => {
+    try {
+      const qs = activePartnerId ? `?contact_id=${encodeURIComponent(activePartnerId)}` : '';
+      await apiDownload(`/portal/export${qs}`, 'partner-portal-statement.csv');
+      addToast({ title: 'Partner statement CSV downloaded', variant: 'success' });
+    } catch (e) {
+      addToast({ title: 'Export failed', description: (e as Error).message, variant: 'error' });
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap items-center justify-between gap-4">
@@ -73,6 +83,9 @@ export function PortalPage() {
               <Badge variant="warning">Open AP: {payload.balance_summary.open_payable}</Badge>
             </>
           )}
+          <Button size="sm" variant="outline" onClick={exportStatementCsv}>
+            <Download className="h-3.5 w-3.5" /> Export Statement CSV
+          </Button>
           <select
             value={activePartnerId}
             onChange={(e) => setContactId(e.target.value)}

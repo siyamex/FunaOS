@@ -1,10 +1,10 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Hash, Plus, Send } from 'lucide-react';
+import { Download, Hash, Plus, Send } from 'lucide-react';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input } from '@/components/ui/Input';
-import { apiRequest } from '@/lib/api';
+import { apiDownload, apiRequest } from '@/lib/api';
 import { useAppStore } from '@/store/useAppStore';
 
 interface ChannelMsg {
@@ -64,6 +64,16 @@ export function CollaborationPage() {
     onError: (e: Error) => addToast({ title: 'Message failed', description: e.message, variant: 'error' }),
   });
 
+  const exportTranscript = async () => {
+    if (!activeChannel) return;
+    try {
+      await apiDownload(`/collaboration/channels/${activeChannel.id}/export`, `channel-${activeChannel.name}.csv`);
+      addToast({ title: `#${activeChannel.name} transcript CSV downloaded`, variant: 'success' });
+    } catch (e) {
+      addToast({ title: 'Export failed', description: (e as Error).message, variant: 'error' });
+    }
+  };
+
   return (
     <div className="space-y-6">
       <div>
@@ -114,11 +124,16 @@ export function CollaborationPage() {
         <Card className="flex flex-col p-5 lg:col-span-3">
           {activeChannel ? (
             <>
-              <div className="mb-4 border-b border-slate-100 pb-3">
-                <h2 className="flex items-center gap-1.5 text-base font-semibold text-slate-900">
-                  <Hash className="h-4 w-4 text-indigo-600" /> {activeChannel.name}
-                </h2>
-                {activeChannel.description && <p className="text-xs text-slate-500">{activeChannel.description}</p>}
+              <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-slate-100 pb-3">
+                <div>
+                  <h2 className="flex items-center gap-1.5 text-base font-semibold text-slate-900">
+                    <Hash className="h-4 w-4 text-indigo-600" /> {activeChannel.name}
+                  </h2>
+                  {activeChannel.description && <p className="text-xs text-slate-500">{activeChannel.description}</p>}
+                </div>
+                <Button size="sm" variant="outline" onClick={exportTranscript}>
+                  <Download className="h-3.5 w-3.5" /> Export Channel CSV
+                </Button>
               </div>
 
               <div className="mb-4 max-h-96 flex-1 space-y-3 overflow-y-auto pr-1">

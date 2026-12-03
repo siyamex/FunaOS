@@ -4,6 +4,7 @@ namespace App\Modules\Portal\Http\Controllers;
 
 use App\Core\Audit\Services\AuditLogService;
 use App\Core\ModuleEngine\Services\ModuleRegistry;
+use App\Core\Shared\CsvExport;
 use App\Core\Shared\Decimal;
 use App\Core\Shared\Exceptions\DomainException;
 use App\Core\Tenancy\CompanyContext;
@@ -14,6 +15,7 @@ use App\Modules\Purchase\Models\PurchaseOrder;
 use App\Modules\Sales\Models\SalesOrder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 class PortalController
 {
@@ -61,6 +63,79 @@ class PortalController
                 'tickets' => $selectedId ? HelpdeskTicket::query()->where('contact_id', $selectedId)->orderByDesc('created_at')->get(['id', 'ticket_number', 'subject', 'stage', 'priority']) : [],
             ],
         ]);
+    }
+
+    public function exportStatementCsv(Request $request): StreamedResponse
+    {
+        $this->ensureEnabled();
+        $contactId = $request->query('contact_id');
+        $partner = $contactId
+            ? Contact::query()->findOrFail($contactId)
+            : Contact::query()->orderBy('name')->first();
+
+        $rows = [];
+        $partnerName = $partner?->name ?? 'Unassigned Partner';
+
+        if ($partner) {
+            foreach (Invoice::query()->where('contact_id', $partner->id)->orderByDesc('issue_date')->get() as $inv) {
+                $rows[] = [
+                    $partnerName,
+                    strtoupper(str_replace('_', ' ', $inv->invoice_type)),
+                    $inv->invoice_number,
+                    $inv->status,
+                    $inv->issue_date?->toDateString() ?? '',
+                    Decimal::round((string) $inv->grand_total, 2),
+                    Decimal::round((string) $inv->amount_due, 2),
+                ];
+            }
+
+            foreach (SalesOrder::query()->where('contact_id', $partner->id)->orderByDesc('order_date')->get() as $so) {
+                $rows[] = [
+                    $partnerName,
+                    'SALES ORDER',
+                    $so->order_number,
+                    $so->status,
+                    (string) ($so->order_date ?? ''),
+                    Decimal::round((string) $so->grand_total, 2),
+                    '0.00',
+                ];
+            }
+
+            foreach (PurchaseOrder::query()->where('supplier_id', $partner->id)->orderByDesc('order_date')->get() as $po) {
+                $rows[] = [
+                    $partnerName,
+                    'PURCHASE ORDER',
+                    $po->po_number,
+                    $po->status,
+                    (string) ($po->order_date ?? ''),
+                    Decimal::round((string) $po->grand_total, 2),
+                    '0.00',
+                ];
+            }
+
+            foreach (HelpdeskTicket::query()->where('contact_id', $partner->id)->orderByDesc('created_at')->get() as $tkt) {
+                $rows[] = [
+                    $partnerName,
+                    'SUPPORT TICKET',
+                    $tkt->ticket_number,
+                    $tkt->stage,
+                    $tkt->created_at?->toDateString() ?? '',
+                    $tkt->priority,
+                    $tkt->subject,
+                ];
+            }
+        }
+
+        $this->audit->record('portal.statement.exported', 'contact', $partner?->id ?? $this->context->company()->id, null, [
+            'partner_name' => $partnerName,
+            'row_count' => count($rows),
+        ]);
+
+        return CsvExport::streamDownload(
+            'partner-portal-statement-' . now()->format('Y-m-d') . '.csv',
+            ['Partner', 'Category', 'Reference #', 'Status', 'Date', 'Amount / Priority', 'Balance Due / Subject'],
+            $rows,
+        );
     }
 
     public function submitTicket(Request $request): JsonResponse

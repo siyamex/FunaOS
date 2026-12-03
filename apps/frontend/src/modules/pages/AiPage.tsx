@@ -1,11 +1,11 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, Plus } from 'lucide-react';
+import { CheckCircle2, Download, Plus, XCircle } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Input, Label } from '@/components/ui/Input';
-import { apiRequest } from '@/lib/api';
+import { apiDownload, apiRequest } from '@/lib/api';
 import { useAppStore } from '@/store/useAppStore';
 
 interface AiOverview {
@@ -20,10 +20,11 @@ export function AiPage() {
   const [provider, setProvider] = useState<'gemini' | 'openai' | 'anthropic' | 'openai_compatible'>('gemini');
   const [modelName, setModelName] = useState('gemini-2.5-pro');
   const [apiKey, setApiKey] = useState('');
+  const [statusFilter, setStatusFilter] = useState('');
 
   const { data: res } = useQuery({
-    queryKey: ['ai-overview'],
-    queryFn: () => apiRequest<AiOverview>('/ai/overview'),
+    queryKey: ['ai-overview', statusFilter],
+    queryFn: () => apiRequest<AiOverview>(statusFilter ? `/ai/overview?status=${encodeURIComponent(statusFilter)}` : '/ai/overview'),
   });
 
   const saveProviderMutation = useMutation({
@@ -47,6 +48,25 @@ export function AiPage() {
       addToast({ title: 'AI action approved & executed', variant: 'success' });
     },
   });
+
+  const rejectMutation = useMutation({
+    mutationFn: (id: string) => apiRequest(`/ai/actions/${id}/reject`, { method: 'POST' }),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: ['ai-overview'] });
+      addToast({ title: 'AI action rejected', variant: 'success' });
+    },
+    onError: (e: Error) => addToast({ title: 'Reject failed', description: e.message, variant: 'error' }),
+  });
+
+  const exportLogsCsv = async () => {
+    try {
+      const qs = statusFilter ? `?status=${encodeURIComponent(statusFilter)}` : '';
+      await apiDownload(`/ai/logs/export${qs}`, 'ai-action-logs.csv');
+      addToast({ title: 'AI audit logs CSV downloaded', variant: 'success' });
+    } catch (e) {
+      addToast({ title: 'Export failed', description: (e as Error).message, variant: 'error' });
+    }
+  };
 
   const d = res?.data;
 
@@ -112,7 +132,25 @@ export function AiPage() {
       </div>
 
       <Card className="p-5">
-        <h2 className="mb-3 text-sm font-semibold text-slate-900">AI Execution & Approval Audit Log</h2>
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <h2 className="text-sm font-semibold text-slate-900">AI Execution & Approval Audit Log</h2>
+          <div className="flex flex-wrap items-center gap-2">
+            <select
+              aria-label="Filter AI log status"
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="h-8 rounded-lg border border-slate-200 bg-white px-2 text-xs"
+            >
+              <option value="">All Statuses</option>
+              <option value="executed">Executed</option>
+              <option value="preview_pending_approval">Pending Approval</option>
+              <option value="rejected">Rejected</option>
+            </select>
+            <Button size="sm" variant="outline" onClick={exportLogsCsv}>
+              <Download className="h-3.5 w-3.5" /> Export AI Logs CSV
+            </Button>
+          </div>
+        </div>
         <div className="divide-y divide-slate-100 text-xs">
           {(d?.logs || []).map((log) => (
             <div key={log.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5">
@@ -125,9 +163,14 @@ export function AiPage() {
                   {log.status}
                 </Badge>
                 {log.status === 'preview_pending_approval' && (
-                  <Button size="sm" onClick={() => approveMutation.mutate(log.id)}>
-                    <CheckCircle2 className="h-3.5 w-3.5" /> Approve
-                  </Button>
+                  <>
+                    <Button size="sm" variant="outline" onClick={() => rejectMutation.mutate(log.id)}>
+                      <XCircle className="h-3.5 w-3.5" /> Reject
+                    </Button>
+                    <Button size="sm" onClick={() => approveMutation.mutate(log.id)}>
+                      <CheckCircle2 className="h-3.5 w-3.5" /> Approve
+                    </Button>
+                  </>
                 )}
               </div>
             </div>
