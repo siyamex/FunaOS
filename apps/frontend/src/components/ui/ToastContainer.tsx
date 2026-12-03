@@ -22,10 +22,10 @@ export function ToastContainer() {
         <div
           key={t.id}
           className={cn(
-            'flex items-start gap-3 rounded-xl border bg-white p-3.5 shadow-lg',
-            t.variant === 'error' && 'border-rose-200',
-            t.variant === 'success' && 'border-emerald-200',
-            (!t.variant || t.variant === 'default') && 'border-slate-200',
+            'liquid-glass-elevated flex items-start gap-3 rounded-2xl p-3.5',
+            t.variant === 'error' && 'border-rose-300/80',
+            t.variant === 'success' && 'border-emerald-300/80',
+            (!t.variant || t.variant === 'default') && 'border-white/85',
           )}
         >
           {t.variant === 'success' && <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-600" />}

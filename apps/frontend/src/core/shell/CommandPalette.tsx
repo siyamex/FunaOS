@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, Building2, Command, Search } from 'lucide-react';
 import { Dialog, DialogContent } from '@/components/ui/Dialog';
 import { Badge } from '@/components/ui/Badge';
+import { AppIcon, getAppVisualMeta } from './IconMap';
 import { apiRequest } from '@/lib/api';
 import { useAppStore } from '@/store/useAppStore';
 import type { BootstrapData, SearchResult } from '@/types/core';
@@ -108,9 +109,13 @@ export function CommandPalette({ bootstrap }: { bootstrap: BootstrapData }) {
                   key={nav.id}
                   type="button"
                   onClick={() => handleGo(nav.path)}
-                  className="flex w-full items-center justify-between rounded-lg px-2.5 py-2 text-left text-sm text-slate-700 hover:bg-slate-100"
+                  className="flex w-full items-center justify-between rounded-xl px-2.5 py-2 text-left text-sm text-slate-700 transition hover:bg-white/90"
                 >
-                  <span>{nav.label}</span>
+                  <span className="flex items-center gap-2.5">
+                    <AppIcon appKey={nav.id} iconName={nav.icon} size="xs" />
+                    <span className="font-medium text-slate-900">{nav.label}</span>
+                    <span className="hidden text-xs text-slate-400 sm:inline">· {getAppVisualMeta(nav.id, nav.icon).tagline}</span>
+                  </span>
                   <span className="inline-flex items-center gap-1 text-xs text-slate-400">
                     {nav.group} <ArrowRight className="h-3 w-3" />
                   </span>

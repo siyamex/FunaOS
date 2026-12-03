@@ -21,7 +21,7 @@
   <img src="https://img.shields.io/badge/Redis-Cache%20%26%20Queues-DC382D?style=for-the-badge&logo=redis&logoColor=white" alt="Redis" />
   <img src="https://img.shields.io/badge/Meilisearch-Search-FF5CAA?style=for-the-badge&logo=meilisearch&logoColor=white" alt="Meilisearch" />
   <img src="https://img.shields.io/badge/Backend_Tests-108_Passed_(1300_Assertions)-10B981?style=for-the-badge&logo=phpunit&logoColor=white" alt="Backend Tests" />
-  <img src="https://img.shields.io/badge/Frontend_Tests-65_Passed_(Vitest)-6E9F18?style=for-the-badge&logo=vitest&logoColor=white" alt="Frontend Tests" />
+  <img src="https://img.shields.io/badge/Frontend_Tests-66_Passed_(Vitest)-6E9F18?style=for-the-badge&logo=vitest&logoColor=white" alt="Frontend Tests" />
   <img src="https://img.shields.io/badge/License-MIT-slate?style=for-the-badge" alt="MIT License" />
 </p>
 
@@ -136,7 +136,7 @@ All core suites are verified in CI via [`.github/workflows/ci.yml`](.github/work
 | Suite | Command | Latest Verified Result |
 | :--- | :--- | :--- |
 | **Backend Unit & Feature (`backend/`)** | `php artisan test` | **108 passed (1,300 assertions)** |
-| **Frontend Vitest (`apps/frontend/`)** | `npm test` | **65 passed across 2 test files** |
+| **Frontend Vitest (`apps/frontend/`)** | `npm test` | **66 passed across 2 test files** |
 | **TypeScript & Vite Build (`apps/frontend/`)** | `npm run build` | **2,239 modules built cleanly** |
 | **End-to-End (`apps/frontend/`)** | `npx playwright test` | Configured against live stack (`e2e/`) |
 

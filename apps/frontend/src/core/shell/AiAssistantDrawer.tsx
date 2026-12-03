@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { CheckCircle2, Send, Sparkles, X } from 'lucide-react';
+import { CheckCircle2, Send, X } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
+import { AppIcon } from './IconMap';
 import { apiRequest } from '@/lib/api';
 import { useAppStore } from '@/store/useAppStore';
 
@@ -45,13 +46,13 @@ export function AiAssistantDrawer({ open, onClose }: { open: boolean; onClose: (
   if (!open) return null;
 
   return (
-    <div className="fixed inset-y-0 right-0 z-50 flex w-full max-w-md flex-col border-l border-slate-200 bg-white shadow-2xl">
-      <div className="flex items-center justify-between border-b border-slate-200 px-4 py-3">
-        <div className="flex items-center gap-2">
-          <Sparkles className="h-4 w-4 text-indigo-600" />
+    <div className="liquid-glass-elevated fixed inset-y-3 right-3 z-50 flex w-[calc(100%-1.5rem)] max-w-md flex-col rounded-3xl">
+      <div className="flex items-center justify-between border-b border-white/60 px-4 py-3.5">
+        <div className="flex items-center gap-2.5">
+          <AppIcon appKey="ai-assistant" size="xs" />
           <h2 className="text-sm font-semibold text-slate-900">FunaOS AI Assistant</h2>
         </div>
-        <button type="button" onClick={onClose} className="rounded p-1 text-slate-400 hover:bg-slate-100">
+        <button type="button" onClick={onClose} className="rounded-full bg-white/70 p-1.5 text-slate-500 transition hover:bg-white hover:text-slate-900">
           <X className="h-4 w-4" />
         </button>
       </div>

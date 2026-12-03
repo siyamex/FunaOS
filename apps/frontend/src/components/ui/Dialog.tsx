@@ -20,16 +20,16 @@ export function DialogContent({
 }) {
   return (
     <DialogPrimitive.Portal>
-      <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-slate-900/40 backdrop-blur-[1px]" />
+      <DialogPrimitive.Overlay className="fixed inset-0 z-50 bg-slate-900/25 backdrop-blur-md" />
       <DialogPrimitive.Content
         className={cn(
-          'fixed left-1/2 top-1/2 z-50 w-[95vw] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-xl border border-slate-200 bg-white p-6 shadow-xl focus:outline-none',
+          'liquid-glass-elevated fixed left-1/2 top-1/2 z-50 w-[95vw] max-w-lg -translate-x-1/2 -translate-y-1/2 rounded-3xl p-6 focus:outline-none',
           className,
         )}
       >
-        <div className="flex items-start justify-between gap-4 border-b border-slate-100 pb-3">
+        <div className="flex items-start justify-between gap-4 border-b border-slate-200/60 pb-3.5">
           <div>
-            <DialogPrimitive.Title className="text-base font-semibold text-slate-900">
+            <DialogPrimitive.Title className="text-base font-semibold tracking-tight text-slate-900">
               {title}
             </DialogPrimitive.Title>
             {description && (
@@ -40,7 +40,7 @@ export function DialogContent({
           </div>
           <DialogPrimitive.Close
             aria-label="Close dialog"
-            className="rounded-md p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-700"
+            className="rounded-full bg-white/70 p-1.5 text-slate-500 transition hover:bg-white hover:text-slate-800"
           >
             <X className="h-4 w-4" />
           </DialogPrimitive.Close>

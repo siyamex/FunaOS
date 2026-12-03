@@ -67,20 +67,20 @@ export function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-slate-50 p-4">
+    <div className="liquid-canvas flex min-h-screen items-center justify-center p-4">
       <div className="w-full max-w-md space-y-5">
         <div className="text-center">
-          <div className="mx-auto flex h-11 w-11 items-center justify-center rounded-xl bg-indigo-600 text-lg font-bold text-white shadow-sm">
-            F
+          <div className="liquid-squircle mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-gradient-to-br from-indigo-600 via-violet-600 to-cyan-500 text-2xl font-bold text-white shadow-indigo-500/35">
+            <span className="relative z-10">F</span>
           </div>
-          <h1 className="mt-3 text-2xl font-bold tracking-tight text-slate-900">Sign in to FunaOS</h1>
+          <h1 className="mt-4 text-2xl font-bold tracking-tight text-slate-900">Sign in to FunaOS</h1>
           <p className="mt-1 text-sm text-slate-500">Enterprise Operating System & Multi-Company Workspace</p>
         </div>
 
-        <Card className="p-6">
+        <Card className="liquid-glass-elevated rounded-3xl p-7">
           <form noValidate onSubmit={handleSubmit(onSubmit)} className="space-y-4">
             {serverError && (
-              <div className="rounded-lg border border-rose-200 bg-rose-50 px-3 py-2 text-xs font-medium text-rose-700">
+              <div className="rounded-xl border border-rose-200/80 bg-rose-50/80 px-3 py-2 text-xs font-medium text-rose-700 backdrop-blur-sm">
                 {serverError}
               </div>
             )}
@@ -98,7 +98,7 @@ export function LoginPage() {
             </div>
 
             {mfaRequired && (
-              <div className="space-y-1.5 rounded-lg border border-indigo-200 bg-indigo-50/50 p-3">
+              <div className="space-y-1.5 rounded-xl border border-indigo-200/80 bg-indigo-50/60 p-3 backdrop-blur-sm">
                 <Label htmlFor="mfa_code" className="flex items-center gap-1.5 text-indigo-900">
                   <ShieldCheck className="h-3.5 w-3.5" /> Authenticator / Recovery Code
                 </Label>
@@ -113,7 +113,7 @@ export function LoginPage() {
         </Card>
 
         {import.meta.env.DEV && (
-          <Card className="border-dashed bg-slate-50/70 p-4 text-xs text-slate-600">
+          <Card className="border-dashed p-4 text-xs text-slate-600">
             <p className="font-semibold text-slate-800">Development Seed Accounts</p>
             <div className="mt-2 flex flex-wrap gap-2">
               <Button

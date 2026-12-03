@@ -4,7 +4,9 @@ import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, expect, it, vi, beforeEach } from 'vitest';
 import { LoginPage } from '@/core/pages/LoginPage';
+import { AppShell } from '@/core/shell/AppShell';
 import { CommandPalette } from '@/core/shell/CommandPalette';
+import { AppIcon } from '@/core/shell/IconMap';
 import { DataTable } from '@/components/ui/DataTable';
 import { useAppStore } from '@/store/useAppStore';
 import type { BootstrapData } from '@/types/core';
@@ -114,5 +116,42 @@ describe('CommandPalette universal navigation', () => {
     await user.type(screen.getByPlaceholderText(/type a command/i), 'Accounting');
     expect(screen.queryByText('Dashboard')).not.toBeInTheDocument();
     expect(screen.getByText('Accounting')).toBeInTheDocument();
+  });
+});
+
+describe('Liquid Glass AppShell Launchpad & Colorful AppIcons', () => {
+  it('renders colorful squircle AppIcon and opens interactive App Launchpad', async () => {
+    const user = userEvent.setup();
+    useAppStore.setState({ commandPaletteOpen: false, token: 'test-token' });
+    vi.spyOn(globalThis, 'fetch').mockResolvedValueOnce(
+      new Response(
+        JSON.stringify({
+          data: {
+            tenant: { id: 't1', name: 'Acme', slug: 'acme', plan: 'enterprise', status: 'active' },
+            user: { id: 'u1', name: 'Amina', email: 'admin@funaos.local', locale: 'en', timezone: 'UTC', mfa_enabled: false },
+            active_company: { id: 'c1', tenant_id: 't1', name: 'Acme HQ', code: 'ACME', currency_code: 'USD', locale: 'en', timezone: 'UTC', fiscal_year_start_month: 1, country_code: 'US', is_active: true },
+            companies: [],
+            navigation: [
+              { id: 'dashboard', module_slug: 'core-platform', label: 'Dashboard', path: '/', icon: 'layout-dashboard', group: 'Workspace', permission: null, order: 1 },
+              { id: 'invoicing', module_slug: 'invoicing', label: 'Invoicing', path: '/invoicing', icon: 'scroll-text', group: 'Finance', permission: null, order: 2 },
+            ],
+            enabled_modules: ['core-platform', 'invoicing'],
+            permissions: [],
+            unread_notifications: 0,
+          },
+        }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } },
+      ),
+    );
+
+    const { container } = render(
+      <AppIcon appKey="invoicing" size="md" />,
+    );
+    expect(container.querySelector('.liquid-squircle')).toBeInTheDocument();
+
+    renderWithQuery(<AppShell />);
+    await user.click(await screen.findByRole('button', { name: /Open App Launchpad/i }));
+    expect(await screen.findByText('FunaOS App Launchpad')).toBeInTheDocument();
+    expect(screen.getByText('Bills, payments & AR dunning')).toBeInTheDocument();
   });
 });

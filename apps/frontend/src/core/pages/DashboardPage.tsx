@@ -1,9 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
 import { Link, useOutletContext } from 'react-router-dom';
-import { Activity, Blocks, Building2, DollarSign, ShieldCheck, TrendingUp, Users } from 'lucide-react';
+import { Activity, ArrowUpRight, Blocks, Building2, DollarSign, Plus, ShieldCheck, TrendingUp, Users } from 'lucide-react';
 import { Bar, BarChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
 import { Badge } from '@/components/ui/Badge';
 import { Card } from '@/components/ui/Card';
+import { AppIcon, getAppVisualMeta } from '@/core/shell/IconMap';
 import { apiRequest } from '@/lib/api';
 import type { BootstrapData } from '@/types/core';
 
@@ -60,20 +61,67 @@ export function DashboardPage() {
   });
 
   const d = res?.data;
+  const navItems = bootstrap?.navigation ?? [];
+  const featuredApps = navItems.filter((n) => n.path !== '/').slice(0, 8);
+  const quickWorkflows = [
+    { label: 'Create Invoice', path: '/invoicing', appKey: 'invoicing' },
+    { label: 'Add Customer', path: '/contacts', appKey: 'contacts' },
+    { label: 'Sales Pipeline', path: '/crm', appKey: 'crm' },
+    { label: 'Check Stock', path: '/inventory', appKey: 'inventory' },
+    { label: 'Manage Modules', path: '/modules', appKey: 'modules' },
+  ].filter((q) => navItems.some((n) => n.path === q.path));
 
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div>
-          <h1 className="text-xl font-bold tracking-tight text-slate-900">
-            Workspace Overview
-          </h1>
-          <p className="text-sm text-slate-500">
-            Active entity: <span className="font-medium text-slate-700">{bootstrap.active_company?.name}</span> ({bootstrap.active_company?.currency_code})
-          </p>
+      <Card className="p-5 sm:p-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1 className="text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
+              Workspace Overview
+            </h1>
+            <p className="mt-0.5 text-sm text-slate-500">
+              Active entity: <span className="font-semibold text-slate-800">{bootstrap.active_company?.name}</span> ({bootstrap.active_company?.currency_code})
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {quickWorkflows.map((wf) => (
+              <Link
+                key={wf.path}
+                to={wf.path}
+                className="inline-flex items-center gap-1.5 rounded-xl border border-white/85 bg-white/75 px-3 py-1.5 text-xs font-semibold text-slate-700 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] transition hover:-translate-y-0.5 hover:bg-white hover:text-indigo-600"
+              >
+                <Plus className="h-3.5 w-3.5 text-indigo-500" />
+                {wf.label}
+              </Link>
+            ))}
+            <Badge variant="info">FunaOS Enterprise Suite</Badge>
+          </div>
         </div>
-        <Badge variant="info">FunaOS Enterprise Suite</Badge>
-      </div>
+      </Card>
+
+      {featuredApps.length > 0 && (
+        <div className="space-y-2.5">
+          <div className="flex items-center justify-between px-1">
+            <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-500">Quick Launch Applications</h2>
+            <span className="text-[11px] text-slate-400">Clean one-click workspaces</span>
+          </div>
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4 lg:grid-cols-8">
+            {featuredApps.map((app) => {
+              const meta = getAppVisualMeta(app.id, app.icon);
+              return (
+                <Link key={app.id} to={app.path} className="group block">
+                  <Card className="flex h-full flex-col items-center p-3 text-center transition-all hover:-translate-y-0.5 hover:bg-white/90">
+                    <AppIcon appKey={app.id} iconName={app.icon} size="lg" className="group-hover:scale-105" />
+                    <p className="mt-2.5 line-clamp-1 text-xs font-semibold text-slate-900">{app.label}</p>
+                    <p className="mt-0.5 line-clamp-1 text-[10px] text-slate-500">{meta.tagline}</p>
+                    <ArrowUpRight className="mt-1 h-3 w-3 text-slate-300 opacity-0 transition group-hover:text-indigo-500 group-hover:opacity-100" />
+                  </Card>
+                </Link>
+              );
+            })}
+          </div>
+        </div>
+      )}
 
       {/* Live Business Operations & Finance KPIs (permission-gated) */}
       {d?.business_kpis && Object.keys(d.business_kpis).length > 0 && (

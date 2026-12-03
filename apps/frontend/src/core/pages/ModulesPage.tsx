@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Blocks, CheckCircle2, Lock, Settings2, Trash2 } from 'lucide-react';
+import { CheckCircle2, Lock, Settings2, Trash2 } from 'lucide-react';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Card } from '@/components/ui/Card';
 import { Dialog, DialogContent } from '@/components/ui/Dialog';
 import { Input, Label } from '@/components/ui/Input';
+import { AppIcon } from '@/core/shell/IconMap';
 import { apiRequest } from '@/lib/api';
 import { useAppStore } from '@/store/useAppStore';
 import type { ModuleInfo } from '@/types/core';
@@ -88,9 +89,7 @@ export function ModulesPage() {
               <div>
                 <div className="flex items-start justify-between gap-3">
                   <div className="flex items-center gap-3">
-                    <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-50 text-indigo-600">
-                      <Blocks className="h-5 w-5" />
-                    </div>
+                    <AppIcon appKey={mod.slug} iconName={mod.icon} size="md" />
                     <div>
                       <div className="flex items-center gap-2">
                         <h2 className="text-sm font-semibold text-slate-900">{mod.name}</h2>

@@ -59,7 +59,7 @@
 
 - **Backend Migrations & Seeders**: `php artisan migrate:fresh --seed` passed across all 19 migrations cleanly.
 - **Backend Tests**: `php artisan test` — **108 passed (1,300 assertions)** in `127.06s` across Unit & Feature suites (SQLite `:memory:`).
-- **Frontend & SDK Verification**: `npm test` (Vitest) — **65 passed** across 2 test files; `npm run build` (`tsc -b && vite build`) transformed **2,239 modules** cleanly in `3.95s` with zero warnings.
+- **Frontend & SDK Verification**: `npm test` (Vitest) — **66 passed** across 2 test files; `npm run build` (`tsc -b && vite build`) transformed **2,239 modules** cleanly in `4.23s` with zero warnings.
 
 ## 3. Remaining Environment & Optional Future Items
 

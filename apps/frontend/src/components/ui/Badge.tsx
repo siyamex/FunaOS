@@ -2,11 +2,11 @@ import * as React from 'react';
 import { cn } from '@/lib/utils';
 
 const badgeStyles: Record<string, string> = {
-  neutral: 'bg-slate-100 text-slate-700 border-slate-200',
-  success: 'bg-emerald-50 text-emerald-700 border-emerald-200',
-  warning: 'bg-amber-50 text-amber-700 border-amber-200',
-  danger: 'bg-rose-50 text-rose-700 border-rose-200',
-  info: 'bg-indigo-50 text-indigo-700 border-indigo-200',
+  neutral: 'bg-white/70 text-slate-700 border-white/85 shadow-[inset_0_1px_0_rgba(255,255,255,0.9)]',
+  success: 'bg-emerald-500/12 text-emerald-800 border-emerald-300/60',
+  warning: 'bg-amber-500/12 text-amber-800 border-amber-300/60',
+  danger: 'bg-rose-500/12 text-rose-800 border-rose-300/60',
+  info: 'bg-indigo-500/12 text-indigo-800 border-indigo-300/60',
 };
 
 export function Badge({
@@ -21,7 +21,7 @@ export function Badge({
   return (
     <span
       className={cn(
-        'inline-flex items-center rounded-md border px-2 py-0.5 text-xs font-medium',
+        'inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium backdrop-blur-md',
         badgeStyles[variant] || badgeStyles.neutral,
         className,
       )}

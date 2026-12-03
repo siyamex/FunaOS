@@ -59,16 +59,16 @@ export function DataTable<TData>({
           <button
             type="button"
             onClick={() => setCompact((c) => !c)}
-            className="rounded-lg border border-slate-200 bg-white px-2.5 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-50"
+            className="rounded-xl border border-white/80 bg-white/70 px-3 py-1.5 text-xs font-medium text-slate-600 backdrop-blur-md shadow-[inset_0_1px_0_rgba(255,255,255,0.9)] transition hover:bg-white/95"
           >
             Density: {compact ? 'Compact' : 'Comfortable'}
           </button>
         </div>
       </div>
 
-      <div className="overflow-x-auto rounded-xl border border-slate-200 bg-white">
+      <div className="liquid-glass overflow-x-auto rounded-2xl">
         <table className="w-full text-left text-sm">
-          <thead className="border-b border-slate-200 bg-slate-50/70 text-xs font-semibold uppercase tracking-wider text-slate-500">
+          <thead className="border-b border-white/60 bg-white/40 text-xs font-semibold uppercase tracking-wider text-slate-500">
             {table.getHeaderGroups().map((hg) => (
               <tr key={hg.id}>
                 {hg.headers.map((header) => (
